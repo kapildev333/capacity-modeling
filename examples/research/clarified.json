@@ -1,0 +1,62 @@
+{
+  "Q1": {
+    "label": "refuted",
+    "evidence": "P01",
+    "reason": "Little's law uses mean residence time; the card states a percentile cannot replace the mean."
+  },
+  "Q2": {
+    "label": "supported",
+    "evidence": "B01",
+    "reason": "With 8 arrivals/s and 100 ms mean service, the Pollaczek–Khinchine mean wait is 200 ms for constant service and 400 ms for exponential, which is double."
+  },
+  "Q3": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "No card gives production latency measurements; the only data are synthetic lab trials."
+  },
+  "Q4": {
+    "label": "refuted",
+    "evidence": "D01",
+    "reason": "The rows for 4 replicas, 1 database slot at 60/s show fail in both trial 1 and trial 2."
+  },
+  "Q5": {
+    "label": "supported",
+    "evidence": "D01",
+    "reason": "The rows for 4 replicas, 2 database slots at 90/s show pass in both trial 1 and trial 2."
+  },
+  "Q6": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "No evidence covers production zone loss or rollout behaviour; the lab data are synthetic and an untested combination cannot be inferred."
+  },
+  "Q7": {
+    "label": "supported",
+    "evidence": "P02",
+    "reason": "In a closed workload, completion and think time govern the next request, so slower responses can reduce offered traffic."
+  },
+  "Q8": {
+    "label": "refuted",
+    "evidence": "P03",
+    "reason": "The card states the USL parameters do not identify the physical resource that causes the bend."
+  },
+  "Q9": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "No evidence compares the project's forecast with learned autoscalers in any region."
+  },
+  "Q10": {
+    "label": "supported",
+    "evidence": "B05",
+    "reason": "With one retry at each of three independently retrying layers, the worst case is eight attempts per original request (2×2×2)."
+  },
+  "Q11": {
+    "label": "refuted",
+    "evidence": "B06",
+    "reason": "Rolling-origin evaluation trains only on observations already available at each step, then predicts the next period; using later data would leak future information."
+  },
+  "Q12": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "No billing or cost-savings data for the deployment appears in the evidence."
+  }
+}

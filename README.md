@@ -29,6 +29,14 @@ For a small installation in an existing Python environment, use `python -m pip i
 | Set `skew_multiplier` to 1.2 on the original example | A 60/40 split after zone loss increases the hottest zone's load. The plan rises to 9 per zone, 27 total. |
 | Try [worker.json](examples/worker.json) | Eight workers handle 60 new jobs/s and clear 6,000 pending jobs in 300 seconds. |
 
+## Research lab
+
+Why did a fourth replica help at 90 requests/s only after the database pool changed? Investigate with the [worked experiment](docs/study.md), then open [labs/research.html](labs/research.html) in a local browser. The three offline exercises show the measured intervention, variability in queueing and the effect of parallel calls on tail risk.
+
+- [Ten papers and six books](docs/research.md) with source links, reading locations, worked examples and limits.
+- [AI-assisted research with Fable](docs/ai-research.md) with a reproducible 12-question evidence exercise, both model responses and the questions we had to rewrite.
+- [Raw trials](labs/factorial.csv) and [negative controls](labs/control.csv). Reproduce locally with k6 via `python -m labs.factorial` and `python -m labs.factorial --control`.
+
 ## Use it in a project
 
 ```python

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capacity experiments · Research lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#172e36;font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--green:#056d5c;--red:#9b381c;--rule:#c9d2cc}
+main{max-width:1080px;margin:auto;padding:30px 38px}header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:12px 0;border-bottom:1px solid #25464d}header,small,.label,output,th{font:600 12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--green)}
+h1,h2,.result{font-family:Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.03em}h1{font-size:clamp(39px,5vw,63px);margin:32px 0 10px}h2{font-size:32px;margin:0 0 12px}p{margin:0 0 16px}a{color:var(--green);text-underline-offset:3px}nav{display:flex;gap:18px;flex-wrap:wrap;margin:26px 0;border-bottom:1px solid var(--rule)}button{font:inherit;color:inherit;cursor:pointer}nav button{border:0;border-bottom:3px solid transparent;padding:10px 0;background:transparent}nav button[aria-pressed=true]{border-color:var(--green);color:var(--green);font-weight:650}
+section{display:grid;grid-template-columns:1.55fr 1fr;gap:32px;align-items:start}[hidden]{display:none!important}article{background:white;border:1px solid var(--rule);padding:26px}aside{padding:16px 0}.lead{font-size:18px;color:#4a6067;max-width:750px}.result{font-size:46px;color:var(--green);margin:10px 0}.muted,footer{font-size:14px;color:#4e636a}footer{border-bottom:0;border-top:1px solid var(--rule);margin-top:24px}.segment{display:flex;gap:7px;flex-wrap:wrap}.segment button{padding:7px 16px;border-radius:4px;background:white;border:1px solid var(--rule)}.segment [aria-pressed=true]{background:#193c43;color:white;border-color:#193c43}
+table{width:100%;border-spacing:7px;table-layout:fixed;margin:18px 0 10px}td,th{text-align:center}th:first-child{width:20%}td{padding:0}td button{padding:14px 4px;background:#e0f4e9;color:#0d5747;width:100%;border:2px solid transparent;border-radius:3px}td button.fail{background:#fff0e7;color:var(--red)}td button[aria-pressed=true]{border-color:currentColor}td strong{display:block;font-size:21px}td span{font-size:13px}label{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:16px}input{accent-color:var(--green);width:100%;margin:10px 0 26px}output{font-size:15px;white-space:nowrap;letter-spacing:0;text-transform:none}hr{border:0;border-top:1px solid var(--rule);margin:20px 0}.track{background:#e6ece8;height:16px;margin:8px 0 18px}.bar{background:var(--green);height:100%}.orange{background:#c15d34}.formula{font:15px/1.6 ui-monospace,monospace;background:#e7eeeb;padding:12px 14px;overflow-wrap:anywhere}.reset{border:0;background:transparent;text-decoration:underline;text-underline-offset:4px;color:var(--green);padding:4px}button:focus-visible,input:focus-visible{outline:3px solid #3369d4;outline-offset:3px}
+@media(max-width:760px){main{padding:14px 16px}section{grid-template-columns:1fr;gap:6px}article{padding:16px}nav{gap:10px;font-size:14px}h2{font-size:27px}header,small,th{font-size:10px}footer,.line{flex-wrap:wrap}table{border-spacing:4px}td span{font-size:12px}.result{font-size:38px}}
+</style>
+</head>
+<body>
+<main>
+<header><span>Capacity modeling &nbsp; / &nbsp; Research lab</span><span>01–03</span></header>
+<h1>Find the limiting resource</h1>
+<p class="lead">Compare measured results from a small service, then explore two mathematical models that explain how variability changes performance.</p>
+<nav aria-label="Experiments">
+<button aria-controls="bottleneck" aria-pressed="true">01 &nbsp; Bottlenecks</button>
+<button aria-controls="queue" aria-pressed="false">02 &nbsp; Queueing</button>
+<button aria-controls="fanout" aria-pressed="false">03 &nbsp; Fan-out</button>
+</nav>
+<section id="bottleneck">
+<article>
+<div class="line"><span class="label">Offered load</span><div class="segment"><button data-rate="60" aria-pressed="true">60/s</button><button data-rate="90" aria-pressed="false">90/s</button></div></div>
+<table aria-label="Recorded pass or fail results and average goodput">
+<thead><tr><th>Replicas</th><th>1 DB slot</th><th>2 DB slots</th></tr></thead>
+<tbody><tr><th>3</th><td><button data-cell="31"></button></td><td><button data-cell="32"></button></td></tr>
+<tr><th>4</th><td><button data-cell="41"></button></td><td><button data-cell="42"></button></td></tr></tbody></table>
+<p class="muted">Select a cell. Values show average successful completions per second across two four-second trials. Each trial had the same pass or fail outcome as its repeat.</p>
+<hr>
+<div aria-live="polite"><div class="line"><b id="layout"></b><span class="label">p95 per trial</span></div>
+<div id="times" class="result"></div><p class="muted" id="errors"></p></div>
+</article>
+<aside><small>Observed · synthetic k6 runs</small>
+<h2 id="intervention"></h2><p id="finding"></p>
+<p><b>Pass criteria</b> &nbsp; p95 at most 200 ms and errors below 0.5%. Failed requests count toward the latency percentile.</p>
+<p><b>Check your reasoning</b> &nbsp; With three replicas at 90/s, adding a third database slot still failed twice. Each replica holds its place for at least 40 ms per successful request.</p>
+<p class="muted">See the full derivation in <a href="../docs/study.md">the experiment notes</a> and inspect the <a href="factorial.csv">raw CSV</a> in this checkout.</p></aside>
+</section>
+<section id="queue" hidden>
+<article>
+<label for="arrivals">Arrival rate <output id="arrivalsOut"></output></label>
+<input id="arrivals" type="range" min="0" max="12" step="0.1" value="8">
+<label for="variation">Service time variation (CV) <output id="variationOut"></output></label>
+<input id="variation" type="range" min="0" max="3" step="0.1" value="1">
+<div aria-live="polite"><small>Mean response including service</small><div id="response" class="result"></div><p id="breakdown"></p></div>
+<div class="track" id="split" style="display:flex"><div id="work" class="bar"></div><div id="wait" class="bar orange"></div></div>
+<p class="muted">Green shows time in service. Orange shows time waiting. The bar represents one mean response.</p>
+</article>
+<aside><small>Analytic model · M/G/1</small><h2>Same average, different wait</h2>
+<p>Each job takes 100 ms on average. Set the coefficient of variation (standard deviation divided by the mean) to 0 for fixed service or 1 for the variability of exponential service.</p>
+<p class="formula">ρ = λ × 0.1 s<br>Mean wait = ρ × 100 ms × (1 + CV²) / [2 × (1 − ρ)]</p>
+<p class="muted">One first-come-first-served worker, Poisson input, independent service times and unlimited waiting space. A steady mean needs ρ below 1. This equation cannot predict a tail percentile. <a href="https://web.mit.edu/urban_or_book/www/book/chapter4/4.7.html">Larson &amp; Odoni §4.7</a></p>
+</aside></section>
+<section id="fanout" hidden>
+<article>
+<label for="branches">Required parallel calls <output id="branchesOut"></output></label>
+<input id="branches" type="range" min="1" max="200" step="1" value="100">
+<label for="miss">Miss probability per call <output id="missOut"></output></label>
+<input id="miss" type="range" min="0" max="10" step="0.1" value="1">
+<div aria-live="polite"><small>At least one miss · independent calls</small><div id="parent" class="result"></div>
+<div class="track"><div class="bar" id="independent"></div></div>
+<label>Fully synchronized misses <output id="together"></output></label>
+<div class="track"><div class="bar orange" id="common"></div></div>
+<p id="bounds"></p></div>
+</article>
+<aside><small>Probability exercise · all calls required</small><h2>The risk of waiting for everyone</h2>
+<p>Each call has the same miss probability p. For independent calls, all n calls succeed with probability (1 − p)ⁿ.</p>
+<p class="formula">P(any miss) = 1 − (1 − p)ⁿ</p>
+<p>The same individual miss rate can yield very different outcomes if misses coincide. The interval shows the mathematical limits when dependence is unknown.</p>
+<p class="muted">The exercise assumes identical deadlines and fully parallel calls. It cannot recover p99 in milliseconds or model quorum reads. Inspired by <a href="https://research.google/pubs/the-tail-at-scale/">Dean &amp; Barroso</a>.</p>
+</aside></section>
+<footer><span>Learning exercises only · No production recommendations</span><button class="reset" id="reset">Reset examples</button></footer>
+</main>
+<script>
+"use strict";
+// Each trial stores p95 ms, failure fraction, successful completions/s.
+// Cross-checked against factorial.csv by tests/test_research.py.
+const observations = {"90": {"41": [[302.479, 0.92798, 6.05], [302.43085, 0.92778, 6.06]], "42": [[43.94, 0.0, 89.41], [45.234, 0.0, 89.37]], "31": [[302.656, 0.92798, 6.05], [302.398, 0.92798, 6.05]], "32": [[302.597, 0.77285, 19.07], [302.307, 0.75623, 20.47]]}, "60": {"32": [[43.54215, 0.0, 59.66], [43.169, 0.0, 59.64]], "42": [[43.396, 0.0, 59.64], [43.37135, 0.0, 59.63]], "41": [[302.858, 0.78423, 12.09], [303.11265, 0.7625, 13.31]], "31": [[303.014, 0.76763, 13.02], [302.789, 0.77178, 12.79]]}};
+const get = id => document.getElementById(id);
+const put = (id,value) => {get(id).textContent = value};
+const percent = n => (100*n).toFixed(1) + "%";
+let rate = 60, cell = "31";
+function showExperiment(){
+  document.querySelectorAll("[data-rate]").forEach(b => b.setAttribute("aria-pressed",Number(b.dataset.rate)===rate));
+  document.querySelectorAll("[data-cell]").forEach(b => {
+    const key=b.dataset.cell, pair=observations[rate][key];
+    const pass=pair.every(([ms,e])=>ms<=200 && e<0.005);
+    b.setAttribute("aria-pressed",key===cell);
+    b.classList.toggle("fail",!pass);
+    const speed=((pair[0][2]+pair[1][2])/2).toFixed(1);
+    b.innerHTML="<strong>"+(pass?"Pass":"Fail")+"</strong><span>"+speed+" /s</span>";
+  });
+  const pair=observations[rate][cell];
+  put("layout",cell[0]+" replicas · "+cell[1]+" DB slot"+(cell[1]==="1"?"":"s"));
+  put("times",pair.map(x=>x[0].toFixed(1)).join(" / ")+" ms");
+  put("errors","Errors per trial: "+pair.map(x=>percent(x[1])).join(" / "));
+  put("intervention",rate===60?"Try another DB slot":"Now add a replica");
+  put("finding",rate===60?"With one database slot, a fourth replica still fails. Keep three replicas and increase the pool to two slots. Both runs pass.":"At 90 requests/s, a second database slot alone no longer suffices. Four replicas and two database slots pass both trials.");
+}
+function update(){
+  const lambda=Number(get("arrivals").value), cv=Number(get("variation").value), rho=lambda/10;
+  put("arrivalsOut",lambda.toFixed(1)+"/s");put("variationOut",cv.toFixed(1));
+  get("split").hidden=rho>=1;
+  if(rho>=1){
+    put("response","No finite steady mean");put("breakdown","Utilization demand reaches "+percent(rho)+". Reduce arrivals below 10/s.");
+  }else{
+    const wait=rho*100*(1+cv*cv)/(2*(1-rho));
+    put("response",(100+wait).toFixed(1)+" ms");
+    put("breakdown","100 ms in service + "+wait.toFixed(1)+" ms waiting at "+percent(rho)+" utilization.");
+    get("work").style.width=percent(100/(100+wait));
+    get("wait").style.width=percent(wait/(100+wait));
+  }
+  const n=Number(get("branches").value), p=Number(get("miss").value)/100;
+  const risk=-Math.expm1(n*Math.log1p(-p));
+  put("branchesOut",n); put("missOut",percent(p));put("parent",percent(risk));
+  get("independent").style.width=percent(risk);put("together",percent(p));get("common").style.width=percent(p);
+  put("bounds","With unknown dependence: "+percent(p)+" to "+percent(Math.min(1,n*p))+".");
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==b.getAttribute("aria-controls"));
+});
+document.querySelectorAll("[data-cell]").forEach(b=>b.onclick=()=>{cell=b.dataset.cell;showExperiment()});
+document.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{rate=Number(b.dataset.rate);showExperiment()});
+document.querySelectorAll("input").forEach(el=>el.oninput=update);
+get("reset").onclick=()=>{
+  document.querySelectorAll("input").forEach(el=>el.value=el.defaultValue);
+  rate=60;cell="31";showExperiment();update();
+};
+showExperiment();update();
+</script>
+</body></html>

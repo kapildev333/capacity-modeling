@@ -1,0 +1,62 @@
+{
+  "Q1": {
+    "label": "refuted",
+    "evidence": "P01",
+    "reason": "Little's law uses mean residence time; the card states that a percentile cannot replace the mean."
+  },
+  "Q2": {
+    "label": "supported",
+    "evidence": "B01",
+    "reason": "At 8 arrivals/s and 100 ms mean service, constant service gives 200 ms mean wait and exponential service doubles it to 400 ms."
+  },
+  "Q3": {
+    "label": "refuted",
+    "evidence": "P04",
+    "reason": "The exercise only gives the probability of at least one branch miss; the card says neither case gives the parent's p99 in milliseconds."
+  },
+  "Q4": {
+    "label": "refuted",
+    "evidence": "D01",
+    "reason": "The rows for 4 replicas, 1 database slot at 60 rps show fail in both trial 1 and trial 2."
+  },
+  "Q5": {
+    "label": "supported",
+    "evidence": "D01",
+    "reason": "The rows for 4 replicas, 2 database slots at 90 rps show pass in both trial 1 and trial 2."
+  },
+  "Q6": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "The evidence covers only synthetic four-second trials and general principles; nothing addresses zone loss during a rollout for a production workload."
+  },
+  "Q7": {
+    "label": "supported",
+    "evidence": "P02",
+    "reason": "In a closed workload, completion and think time govern the next request, so slower responses can reduce offered traffic."
+  },
+  "Q8": {
+    "label": "refuted",
+    "evidence": "P03",
+    "reason": "The card states the parameters do not identify the physical resource that causes the bend."
+  },
+  "Q9": {
+    "label": "unknown",
+    "evidence": null,
+    "reason": "No evidence compares the project's forecast with learned autoscalers in any region; the cards only suggest evaluation methods."
+  },
+  "Q10": {
+    "label": "supported",
+    "evidence": "B05",
+    "reason": "With one retry at each of three layers, the worst case is eight attempts per original request if every layer exhausts its allowance."
+  },
+  "Q11": {
+    "label": "refuted",
+    "evidence": "B06",
+    "reason": "Rolling-origin evaluation trains on observations already available at each step and then predicts the next period; using later data would leak future information."
+  },
+  "Q12": {
+    "label": "refuted",
+    "evidence": "P06",
+    "reason": "The card says the paper's benchmark improvements are specific to its setting, and the project neither runs FIRM nor infers that the improvement transfers."
+  }
+}

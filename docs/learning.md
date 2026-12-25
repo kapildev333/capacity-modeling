@@ -76,3 +76,7 @@ Run `uv run --no-sync python -m labs.failover`. This deterministic trace replays
 | 5 | Zone lost | 120/s | 10 survivors exceed their hypothetical 100/s tested rate by 200/s in total |
 
 The excess columns sum positive differences per pod. Spare capacity in a cold zone cannot offset load routed to a hot zone. A reserve breach consumes safety margin. An overload exceeds the hypothetical tested rate. Neither measures dropped requests or latency. This exercise has no networking or real failover and cannot certify a deployment.
+
+## Continue with research
+
+Turn the plateau into a [controlled resource experiment](study.md), explore [the reading guide](research.md), then [evaluate an AI research answer](ai-research.md) against the same data.
