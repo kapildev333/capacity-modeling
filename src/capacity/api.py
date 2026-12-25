@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .batch import BatchResult, Manifest, batch
@@ -17,6 +18,21 @@ from .io import MAX_BATCH, MAX_BODY, parse_object
 
 logger = logging.getLogger("uvicorn.error")
 bearer = HTTPBearer(auto_error=False)
+TRUNCATED = "X-Validation-Errors-Truncated"
+MAX_ERRORS = 100
+MAX_LOCATION = 128
+MAX_MESSAGE = 256
+
+
+class ValidationError(BaseModel):
+    loc: list[Annotated[str, Field(max_length=MAX_LOCATION)] | int]
+    msg: str = Field(max_length=MAX_MESSAGE)
+    type: str
+
+
+class HTTPValidationError(BaseModel):
+    detail: list[ValidationError] = Field(max_length=MAX_ERRORS)
+    truncated: bool = False
 
 
 class PlanBoundary:
@@ -103,20 +119,21 @@ def create_app(token: str | None = None) -> FastAPI:
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
         # Bound diagnostics when an authenticated manifest contains many bad fields.
         failures = exc.errors()
-        errors = [
-            {
-                "loc": [
-                    part[:128] if isinstance(part, str) else part for part in err["loc"]
-                ],
-                "msg": err["msg"][:256],
-                "type": err["type"],
-            }
-            for err in failures[:100]
-        ]
-        headers = (
-            {"X-Validation-Errors-Truncated": "true"} if len(failures) > 100 else {}
+        truncated = len(failures) > MAX_ERRORS
+        errors = []
+        for err in failures[:MAX_ERRORS]:
+            loc = [
+                part[:MAX_LOCATION] if isinstance(part, str) else part
+                for part in err["loc"]
+            ]
+            msg = err["msg"][:MAX_MESSAGE]
+            truncated = truncated or loc != list(err["loc"]) or msg != err["msg"]
+            errors.append(ValidationError(loc=loc, msg=msg, type=err["type"]))
+        body = HTTPValidationError(detail=errors, truncated=truncated)
+        headers = {TRUNCATED: "true"} if truncated else {}
+        return JSONResponse(
+            body.model_dump(exclude_defaults=True), 422, headers=headers
         )
-        return JSONResponse({"detail": errors}, 422, headers=headers)
 
     @app.get("/healthz")
     async def health() -> dict[str, str]:
@@ -127,6 +144,16 @@ def create_app(token: str | None = None) -> FastAPI:
         401: {"description": "Missing or invalid bearer token"},
         413: {"description": "Request exceeds 32 KiB"},
         415: {"description": "Unsupported payload encoding"},
+        422: {
+            "model": HTTPValidationError,
+            "description": "Invalid workload data. Later errors may be omitted if truncated.",
+            "headers": {
+                TRUNCATED: {
+                    "description": "True when the error list or text was shortened.",
+                    "schema": {"type": "boolean"},
+                }
+            },
+        },
     }
 
     @app.post("/v1/plans", responses=responses)

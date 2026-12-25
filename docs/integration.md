@@ -90,7 +90,9 @@ Ask the service operator to supply the planner origin and key through your secre
 
 Send `Content-Type: application/json` and `Authorization: Bearer <secret>`. Use direct HTTPS to a trusted origin outside loopback. Disable redirects and keep credentials out of browser bundles. SDKs do not retry requests automatically. A request failure is distinct from an HTTP 200 plan with status `infeasible`.
 
-The Node, Go, Java and .NET starter commands target single plans and return zero even for valid infeasible decisions. Use the Python client, curl or a generated binding for batches. The Python timeout limits each network operation and checks elapsed time between response chunks. Enforce a separate overall deadline in the calling job if needed. The service returns at most 100 validation errors, with `X-Validation-Errors-Truncated: true` when it omits further errors.
+The Node, Go, Java and .NET starter commands target single plans and return zero even for valid infeasible decisions. Use the Python client, curl or a generated binding for batches. The Python timeout limits each network operation and checks elapsed time between response chunks. Enforce a separate overall deadline in the calling job if needed.
+
+Both POST routes return up to 100 validation errors in order on HTTP 422. Each field name is limited to 128 characters and each message to 256. If any text or errors are omitted, the response contains `"truncated": true` and the header `X-Validation-Errors-Truncated: true`. Earlier errors can hide problems in later workloads. Fix the reported errors and resubmit the entire manifest.
 
 | Request | Response |
 | --- | --- |

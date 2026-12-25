@@ -162,6 +162,24 @@ func TestClientFormattingRedactsBothValueAndPointer(t *testing.T) {
 	}
 }
 
+func TestNestedClientDiagnostics(t *testing.T) {
+	c, err := New("https://example.com", testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unexported fields and invalid formatting verbs can bypass Format.
+	value := struct{ planner Client }{*c}
+	pointer := struct{ planner *Client }{c}
+	for _, v := range []any{value, pointer, *c, c} {
+		for _, format := range []string{"%v", "%+v", "%#v", "%s", "%q", "%p"} {
+			out := fmt.Sprintf(format, v)
+			if strings.Contains(out, testKey) || strings.Contains(out, "example.com") {
+				t.Errorf("client settings visible in %T with verb %s", v, format)
+			}
+		}
+	}
+}
+
 type testTransport func(*http.Request) (*http.Response, error)
 
 func (f testTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }

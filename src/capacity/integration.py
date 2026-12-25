@@ -57,7 +57,12 @@ def examples() -> dict[str, Any]:
 
 
 def init(directory: Path) -> dict[str, Any]:
-    if directory.resolve().is_relative_to(KIT.resolve().parent):
+    try:
+        destination = directory.resolve(strict=False)
+    except RuntimeError as exc:
+        # Python 3.12 raises RuntimeError for symlink loops.
+        raise ValueError("Cannot resolve the starter destination") from exc
+    if destination.is_relative_to(KIT.resolve().parent):
         raise ValueError("Choose a project folder outside the installed planner")
     files = {name: (KIT / name).read_bytes() for name in STARTER_FILES}
     samples = examples()

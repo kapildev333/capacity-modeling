@@ -132,10 +132,19 @@
             "items": {
               "$ref": "#/components/schemas/ValidationError"
             },
+            "maxItems": 100,
             "title": "Detail",
             "type": "array"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
           }
         },
+        "required": [
+          "detail"
+        ],
         "title": "HTTPValidationError",
         "type": "object"
       },
@@ -677,17 +686,11 @@
       },
       "ValidationError": {
         "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
           "loc": {
             "items": {
               "anyOf": [
                 {
+                  "maxLength": 128,
                   "type": "string"
                 },
                 {
@@ -695,15 +698,16 @@
                 }
               ]
             },
-            "title": "Location",
+            "title": "Loc",
             "type": "array"
           },
           "msg": {
-            "title": "Message",
+            "maxLength": 256,
+            "title": "Msg",
             "type": "string"
           },
           "type": {
-            "title": "Error Type",
+            "title": "Type",
             "type": "string"
           }
         },
@@ -975,7 +979,15 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid workload data. Later errors may be omitted if truncated.",
+            "headers": {
+              "X-Validation-Errors-Truncated": {
+                "description": "True when the error list or text was shortened.",
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1031,7 +1043,15 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid workload data. Later errors may be omitted if truncated.",
+            "headers": {
+              "X-Validation-Errors-Truncated": {
+                "description": "True when the error list or text was shortened.",
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         },
         "security": [

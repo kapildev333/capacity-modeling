@@ -66,6 +66,14 @@ def test_starter_is_portable(tmp_path, monkeypatch, capsys):
     assert "CAPACITY_URL" in capsys.readouterr().err
 
 
+def test_starter_rejects_symlink_loop(tmp_path, capsys):
+    loop = tmp_path / "loop"
+    loop.symlink_to(loop, target_is_directory=True)
+    assert main(["init", str(loop)]) == 2
+    assert "Traceback" not in capsys.readouterr().err
+    assert loop.is_symlink()
+
+
 def test_starter_matches_source():
     assert (KIT / "project.json").read_bytes() == PROJECT
     for row in DATA["workloads"]:
@@ -74,6 +82,9 @@ def test_starter_matches_source():
             Path(f"examples/{model}.json").read_bytes()
         )
     assert schema("openapi") == create_app(KEY).openapi()
+    for route in ("/v1/batches", "/v1/plans"):
+        errors = schema("openapi")["paths"][route]["post"]["responses"]["422"]
+        assert "X-Validation-Errors-Truncated" in errors["headers"]
     assert schema("openapi")["paths"]["/v1/batches"]["post"]["security"] == [
         {"HTTPBearer": []}
     ]
@@ -126,9 +137,22 @@ async def check_batch_endpoint():
         reply = await client.post("/v1/batches", json=malformed, headers=headers)
         assert reply.status_code == 422
         assert reply.headers["X-Validation-Errors-Truncated"] == "true"
+        assert reply.json()["truncated"] is True
         errors = reply.json()["detail"]
         assert len(errors) == 100
         assert all(len(error["loc"][-1]) == 128 for error in errors)
+        for bad in [{**HTTP, "z" * 129: 1}, {**HTTP, "model": "m" * 400}]:
+            reply = await client.post("/v1/plans", json=bad, headers=headers)
+            assert reply.status_code == 422 and len(reply.json()["detail"]) == 1
+            assert reply.headers["X-Validation-Errors-Truncated"] == "true"
+            assert reply.json()["truncated"] is True
+            assert len(reply.json()["detail"][0]["msg"]) <= 256
+        for count in (100, 101):
+            bad = {**HTTP, **{f"extra{i}": i for i in range(count)}}
+            reply = await client.post("/v1/plans", json=bad, headers=headers)
+            assert reply.status_code == 422 and len(reply.json()["detail"]) == 100
+            assert reply.json().get("truncated", False) == (count > 100)
+            assert ("X-Validation-Errors-Truncated" in reply.headers) == (count > 100)
 
 
 def responder(request: httpx.Request) -> httpx.Response:

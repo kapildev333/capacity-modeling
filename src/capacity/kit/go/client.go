@@ -22,13 +22,13 @@ const maxPlanBytes = 128 << 10
 
 // Client is reusable by concurrent callers. Construct it with New.
 type Client struct {
-	url  string
-	key  string
-	http *http.Client
+	// fmt can skip Format for unexported fields of an enclosing struct.
+	// Keep both strings out of the fields it can print in that case.
+	settings func() (endpoint, key string)
+	http     *http.Client
 }
 
-// Format uses a value receiver so even a dereferenced Client keeps its key
-// and endpoint private in diagnostics, including Go-syntax (%#v) output.
+// Format redacts direct diagnostics for both Client and *Client.
 func (Client) Format(state fmt.State, _ rune) {
 	io.WriteString(state, "client.Client{redacted}")
 }
@@ -72,7 +72,8 @@ func New(origin, key string) (*Client, error) {
 		MaxResponseHeaderBytes: 32 << 10,
 		DisableCompression:     true,
 	}
-	return &Client{url: u.String(), key: key, http: &http.Client{
+	endpoint := u.String()
+	return &Client{settings: func() (string, string) { return endpoint, key }, http: &http.Client{
 		Transport: transport, Timeout: 10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
@@ -104,11 +105,12 @@ func (c *Client) Plan(ctx context.Context, scenario []byte) (*Plan, error) {
 		input.Schema != "1.0" || (input.Model != "http.v1" && input.Model != "worker.v1") {
 		return nil, errors.New("expected one v1 HTTP or worker scenario")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(scenario))
+	endpoint, key := c.settings()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(scenario))
 	if err != nil {
 		return nil, errors.New("invalid planner request")
 	}
-	req.Header.Set("Authorization", "Bearer "+c.key)
+	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	res, err := c.http.Do(req)
