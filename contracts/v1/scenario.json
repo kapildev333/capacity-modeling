@@ -149,6 +149,34 @@
           ],
           "default": null,
           "title": "Pod Slots Per Zone"
+        },
+        "db_pool_per_pod": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Db Pool Per Pod"
+        },
+        "db_connection_budget": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Db Connection Budget"
         }
       },
       "required": [

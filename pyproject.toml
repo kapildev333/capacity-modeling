@@ -27,7 +27,6 @@ dev = [
   "jsonschema>=4.23",
   "types-jsonschema",
   "pip-audit>=2.9",
-  "httpx2>=2.18.2",
 ]
 
 [project.scripts]

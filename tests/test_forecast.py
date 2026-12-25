@@ -63,3 +63,10 @@ def test_next_week_out_of_range(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="calendar"):
         forecast(path)
+
+
+def test_bounded_csv(tmp_path: Path):
+    path = tmp_path / "large.csv"
+    path.write_bytes(b" " * (1024 * 1024 + 1))
+    with pytest.raises(ValueError, match="1 MiB"):
+        forecast(path)

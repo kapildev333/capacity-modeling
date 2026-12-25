@@ -105,7 +105,16 @@ def validate(path: str | Path) -> dict[str, Any]:
             or c.worst_error_fraction >= pilot.error_fraction_limit
         )
     ]
-    tested = {c.mode for c in cases if c.predicted_feasible}
+    modes = ("normal", "zone_loss")
+    counts = {
+        mode: sum(c.predicted_feasible for c in cases if c.mode == mode)
+        for mode in modes
+    }
+    mode_errors = {
+        mode: median(abs(errors[c.run_id]) for c in cases if c.mode == mode)
+        for mode in modes
+        if any(c.mode == mode for c in cases)
+    }
     current = _compare(pilot.shadow, "current")
     proposed = _compare(pilot.shadow, "proposed")
     checks = {
@@ -113,9 +122,10 @@ def validate(path: str | Path) -> dict[str, Any]:
         "independent_and_frozen": pilot.frozen_before_testing
         and pilot.independent_holdouts,
         "valid_load": not invalid,
-        "feasible_cases_in_both_modes": tested == {"normal", "zone_loss"},
+        "feasible_cases_in_both_modes": min(counts.values()) >= 3,
         "all_zones_rehearsed": pilot.all_zones_rehearsed,
-        "median_error_at_most_10_percent": med <= Fraction(1, 10),
+        "median_error_at_most_10_percent": med <= Fraction(1, 10)
+        and all(error <= Fraction(1, 10) for error in mode_errors.values()),
         "no_false_safe_cases": not unsafe,
         "two_representative_cycles": sum(c.target_range_observed for c in pilot.shadow)
         >= 2,
@@ -128,6 +138,10 @@ def validate(path: str | Path) -> dict[str, Any]:
         "source": pilot.source,
         "profile": pilot.profile,
         "cases": len(cases),
+        "feasible_count_by_mode": counts,
+        "median_absolute_percentage_error_by_mode": {
+            mode: float(error * 100) for mode, error in mode_errors.items()
+        },
         "median_absolute_percentage_error": float(med * 100),
         "worst_overprediction_percent": max(0.0, float(errors[worst] * 100)),
         "worst_overprediction_id": worst if errors[worst] > 0 else None,

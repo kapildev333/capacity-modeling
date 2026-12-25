@@ -19,6 +19,8 @@ MEASURED = {
     "evidence": "run-130",
     "profile": "v3-search-2cpu",
     "pod_slots_per_zone": 8,
+    "db_pool_per_pod": 4,
+    "db_connection_budget": 96,
     "measurement": {
         "model": "http.v1",
         "profile": "v3-search-2cpu",
@@ -51,6 +53,9 @@ def test_http_example() -> None:
     assert p.total_units == 24
     assert p.unit == "pod"
     assert p.details == HttpDetails(
+        peak_only_pods=15,
+        reserve_pods=9,
+        reserve_cost_usd=None,
         effective_rps=1200,
         usable_rps_per_pod=80,
         pods_per_zone=8,
@@ -287,3 +292,37 @@ def test_extreme_sizing_remains_safe_for_json_consumers() -> None:
         result = plan(scenario)
         assert result.total_units < 2**53
         json.dumps(result.model_dump(mode="json"), allow_nan=False)
+
+
+def test_synthetic_id_stays_illustrative_with_measured_fields():
+    assert (
+        plan(MEASURED | {"evidence": "Synthetic-test"}, as_of=DAY).status
+        == "illustrative"
+    )
+
+
+def test_database_pool_and_price_of_reserve():
+    result = plan({**MEASURED, "unit_hour_usd": 0.04}, as_of=DAY)
+    assert isinstance(result.details, HttpDetails)
+    assert result.details.reserve_cost_usd == 262.8
+    assert result.status == "feasible"
+    assert (
+        plan({**MEASURED, "db_connection_budget": 95}, as_of=DAY).status == "infeasible"
+    )
+    assert (
+        plan({**MEASURED, "db_connection_budget": None}, as_of=DAY).status
+        == "unverified"
+    )
+    assert (
+        plan(
+            {**MEASURED, "db_pool_per_pod": None, "db_connection_budget": None},
+            as_of=DAY,
+        ).status
+        == "unverified"
+    )
+    with pytest.raises(ValidationError):
+        plan({**MEASURED, "db_pool_per_pod": None}, as_of=DAY)
+
+
+def test_hot_zone_exceeds_reserve():
+    assert plan({**HTTP, "skew_multiplier": 1.1}).total_units == 27

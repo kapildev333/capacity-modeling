@@ -1,5 +1,7 @@
 # Working with evidence
 
+Record the offered peak, averaging window, sustained duration, request mix, retry treatment, forecast horizon and build in the workload profile. Apply retries and growth exactly once. Derive the per-pod rate from the highest repeated SLO-passing steady rate without backlog growth divided by ready pods. Mark it as a lower bound unless the next step failed. Preserve one summary per steady rate. Never pool ramp steps. This pilot schema uses p95. A p99 contract needs its own evidence and validator before adoption.
+
 Use the sample inputs from the repository root. They are synthetic. Every experiment needs its own profile tying together a build, request mix, machine type, routing policy and resource limits. Keep a record of the test date, raw measurements and configuration outside the planner. A new build or change of traffic mix can invalidate earlier measurements.
 
 ## Forecast next week's peak
@@ -9,7 +11,7 @@ capacity forecast examples/evidence/peaks.csv
 capacity forecast examples/evidence/peaks.csv --launch-factor 1.25
 ```
 
-Supply a UTF-8 CSV with the header `week,peak_rps` and at least four consecutive weekly dates in increasing YYYY-MM-DD order. Use the same time zone and peak duration for each row, for example the busiest five-minute average of incoming requests per second in each week. Exclude incomplete weeks. When a weekly peak reflects throttling, measure offered demand at ingress instead of using the restricted throughput. Include retries once.
+Supply a UTF-8 CSV of at most 1 MiB with the header `week,peak_rps` and at least four consecutive weekly dates in increasing YYYY-MM-DD order. Use the same time zone and peak duration for each row, for example the busiest five-minute average of incoming requests per second in each week. Exclude incomplete weeks. When a weekly peak reflects throttling, measure offered demand at ingress instead of using the restricted throughput. Include retries once.
 
 For the last four observations A, B, C and D the least-squares prediction at week five is D + (C − A) / 2. The estimate cannot drop below the largest of those four peaks. The optional launch multiplier from 1 through 1,000 affects only the upcoming week. This short trend cannot anticipate holidays or sudden workload changes.
 
@@ -38,9 +40,9 @@ print(result.status, result.total_units)  # illustrative 30
 capacity telemetry --snapshot examples/evidence/prometheus.json
 ```
 
-The sample reports 1,200 completed requests/s, a fraction of 0.0025 HTTP 5xx responses and an estimated p95 of 150 ms. This describes one five-minute window. It cannot establish the maximum sustained throughput of a pod. Use the service's SLO definition when deciding which errors count and compare completed traffic against the intended rate separately.
+The sample reports 1,200 completed requests/s, a fraction of 0.0025 HTTP 5xx responses and an estimated p95 of 150 ms. The fixture was prepared from a five-minute example. Snapshots report a null window length because their query duration cannot be inferred from returned samples. It cannot establish the maximum sustained throughput of a pod. Use the service's SLO definition when deciding which errors count and compare completed traffic against the intended rate separately.
 
-To collect a new window, supply the trusted Prometheus base URL and literal scrape job directly at the command line. Only the CLI collector makes these network calls. Use a read-only credential via `PROMETHEUS_TOKEN` in a protected environment with HTTPS. Never take the URL from scenario inputs. Redirects and proxy environment variables are disabled.
+To collect a new window, supply the trusted Prometheus base URL and literal scrape job directly at the command line. The live collector requests a 300-second window. Plain HTTP is restricted to 127.0.0.1 or ::1 without credentials. Only the CLI collector makes these network calls. Use a read-only credential via `PROMETHEUS_TOKEN` in a protected environment with HTTPS. Never take the URL from scenario inputs. Redirects and proxy environment variables are disabled.
 
 ```sh
 capacity telemetry --endpoint https://prometheus.example.org --job checkout
@@ -68,8 +70,8 @@ This example deliberately returns **exit 3**. Its numerical checks pass but the 
 Use the structure of [pilot.json](../examples/evidence/pilot.json) to prepare a separate measured report.
 
 1. Freeze the workload profile, candidate fleet sizes, limits and predictions before collecting independent test windows. Keep all calibration runs out of the holdout. If you change the model after seeing a result, collect fresh holdouts. Set each attestation to true only after reviewing the records.
-2. Run at least ten distinct cases with unique run IDs. Include normal operation and loss of a zone. In an isolated test environment, rehearse loss of each zone independently with scaling disabled. Record the minimum count of complete post-warm-up five-minute windows at any tested rate, total dropped iterations and whether the generator saturated. Require three windows per rate, zero drops and an unsaturated generator.
-3. Compare predicted and measured **pre-reserve** fleet ceilings under identical conditions. Use the highest repeatedly passing offered rate and bracket the next failing step. The median of 100 × |predicted − measured| / measured must stay at or below 10%. Inspect the worst overprediction and the corresponding run, even if the median passes.
+2. Run at least ten distinct cases with unique run IDs. Include at least three predicted-feasible cases each for normal operation and loss of a zone. In an isolated test environment, rehearse loss of each zone independently with scaling disabled. Record the minimum count of complete post-warm-up five-minute windows at any tested rate, total dropped iterations and whether the generator saturated. Require three windows per rate, zero drops and an unsaturated generator.
+3. Compare predicted and measured **pre-reserve** fleet ceilings under identical conditions. Use the highest repeatedly passing offered rate and bracket the next failing step. The median of 100 × |predicted − measured| / measured must stay at or below 10% both overall and within each mode. Inspect the worst overprediction and the corresponding run, even if the median passes.
 4. Record the separate target rate and the plan's original feasibility decision. Capture the worst p95 in milliseconds and worst error fraction at that target, including the failover transition. A feasible call above measured capacity, above the p95 limit or **at or above** the error fraction limit blocks the result. Require a predicted-feasible case in each mode. For the example limits, 200 ms passes and 0.5% errors fails.
 5. Observe at least two distinct shadow peak cycles reaching the intended operating range. For each cycle supply the current and proposed policy's comparable USD cost, SLO misses and false alarms. Use a matched isolated replay to evaluate the proposed policy while production still runs its existing policy. The report sums the two policies separately. Any proposed-policy SLO miss blocks approval. Cost and false alarms require owner judgment.
 

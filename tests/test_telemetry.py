@@ -12,6 +12,7 @@ EXAMPLE = Path("examples/evidence/prometheus.json")
 
 def test_request_weighted_p95():
     report = read_snapshot(EXAMPLE)
+    assert report["window_seconds"] is None
     assert report["throughput_rps"] == 1200
     assert report["p95_ms"] == 150
     assert report["error_fraction"] == 0.0025
@@ -51,6 +52,8 @@ def test_bad_rates_fail_closed(tmp_path: Path, key: str, index: int, value: Any)
     ("end", "job", "token"),
     [
         ("http://example.invalid", "demo", "private"),
+        ("http://example.invalid", "demo", None),
+        ("http://127.0.0.1", "demo", "private"),
         ("https://user:pw@example.invalid", "demo", None),
         ("http://example.invalid", 'demo"}', None),
         ("file:///bad", "demo", None),

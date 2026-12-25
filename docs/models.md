@@ -16,7 +16,7 @@ The CLI emits JSON by default. Its exit code indicates whether the request was p
 | Status | Interpretation | Next action |
 | --- | --- | --- |
 | `infeasible` | A supplied resource limit is below the requirement. | Change demand, placement or the dependency. The unit count still describes how many units the unconstrained calculation requires. |
-| `illustrative` | The evidence ID starts with `synthetic-`. | Replace the lab example with measured values. |
+| `illustrative` | The evidence ID starts with `synthetic-` (case insensitive). | Replace the lab example with measured values. |
 | `unverified` | Evidence is missing, expired, outside scope, or a required limit is unknown. | Inspect `warnings` and the `unknown` entries in `constraints`. Collect the missing data. |
 | `feasible` | The supplied assumptions fit the declared test envelope and resource budgets. | Verify the behavior in staging and review pilot results with the service owner. |
 
@@ -43,7 +43,9 @@ Supply `pod_slots_per_zone` as the number of identical pods the smallest zone ca
 
 **Worked example.** At 1,200 requests/s and 80 planned requests/s per pod, 15 pods serve the peak. To remain available in any two of three equal zones, run eight in each zone. Of the 24 deployed replicas, 16 remain. Their API capacity is 1,280 requests/s under equal routing. A 1,000 QPS database budget at one query per request still fails by 200 QPS. More pods cannot fix that.
 
-The model assumes equal deployment, immediate rerouting, linear scaling within the measured range and identical pods within each zone. It excludes startup delay, cold caches and changes in downstream latency. A zero peak returns zero required replicas. Apply any minimum warm fleet separately.
+The model describes steady service after rerouting. Count only warm, ready pods with the tested resource shape. Give no credit for emergency scale-up. Equal deployment and linear scaling within the measured range are assumptions. Timed failure tests must cover the transition separately. An 8/8/7 layout can retain 15 pods but needs traffic proportional to pod counts. The solver chooses equal placement. With 8 per zone a 55/45 split after failure sends 82.5 requests/s to each hot pod. Set `skew_multiplier` to 1.1, which increases the plan to 27 pods.
+
+For a database-backed service, specify both the configured maximum connections per replica (`db_pool_per_pod`) and the safe connections available to this fleet (`db_connection_budget`). Count all provisioned pods and reserve room for other clients, reconnects and deployment surges outside that budget. A 24-pod fleet with four connections per pod needs 96 connections even if query throughput fits. Missing pool evidence prevents a measured plan from being feasible. An explicitly zero pool represents no direct connections. The model assumes fixed pools. It excludes startup delay, cold caches and changes in downstream latency. A zero peak returns zero required replicas. Apply any minimum warm fleet separately.
 
 ## Queue workers
 
@@ -70,6 +72,8 @@ request.update(
     evidence="load-run-130",
     profile="search-v3-2cpu-warm-95r5w",
     pod_slots_per_zone=8,
+    db_pool_per_pod=4,
+    db_connection_budget=96,
     measurement={
         "model": "http.v1",
         "profile": "search-v3-2cpu-warm-95r5w",
@@ -92,7 +96,7 @@ assert plan(request, as_of=date(2026, 5, 2)).status == "unverified"
 
 ## Cost, precision and limits
 
-Optional `unit_hour_usd` multiplies total deployed units and `hours` (default 730). The output is a flat per-unit estimate in USD. An absent price yields null, a free unit costs zero. At $0.04 per hour, 24 replicas cost $700.80 for 730 hours and 15 cost $438. The $262.80 difference is the monthly cost of the modeled redundancy. Retain the price date and provider with the inputs. Shared nodes, storage, egress and discounts require separate accounting.
+Optional `unit_hour_usd` multiplies total deployed units and `hours` (default 730). The output is a flat per-unit estimate in USD. HTTP details include the peak-only count before placement, skew and failure allowances, extra pods and their cost at the same price and duration. An absent price yields null, a free unit costs zero. At $0.04 per hour, 24 replicas cost $700.80 for 730 hours and 15 cost $438. The $262.80 difference is the monthly cost of the modeled redundancy. Retain the price date and provider with the inputs. Shared nodes, storage, egress and discounts require separate accounting.
 
 For sizing and comparisons, the solver takes exact ratios of the decimal representations of parsed numbers. Reported rates and costs are floating point. Keep inputs within ordinary JSON precision. Both models reject unknown fields, boolean counts, numeric strings, nonfinite rates and unsupported versions. Inspect the generated schema for numeric bounds. Cross-field rules such as leaving at least one live zone are checked at runtime.
 

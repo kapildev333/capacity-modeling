@@ -79,7 +79,7 @@ def _summarize(snapshot: Any) -> dict[str, Any]:
         lower, prev = upper, rate
     return {
         "evaluation_unix": stamp,
-        "window_seconds": 300,
+        "window_seconds": None,
         "throughput_rps": total,
         "error_fraction": failed / total,
         "p95_ms": round(p95 * 1000, 9) if p95 is not None else None,
@@ -112,10 +112,10 @@ def query_prometheus(
         or base.userinfo
         or base.query
         or base.fragment
-        or (token and base.scheme != "https")
+        or (base.scheme == "http" and (token or base.host not in ("127.0.0.1", "::1")))
     ):
         raise ValueError(
-            "provide a trusted HTTP(S) base URL without credentials, query or fragment. Tokens require HTTPS."
+            "Use HTTPS without URL credentials, query or fragment. Plain HTTP is only allowed on literal loopback without tokens."
         )
     selector = '{job="' + job + '"}[5m]'
     queries = {
@@ -149,4 +149,4 @@ def query_prometheus(
     report = _summarize(snapshot)
     if report["evaluation_unix"] != stamp:
         raise ValueError("unexpected Prometheus evaluation time")
-    return {"job": job, **report}
+    return {"job": job, **report, "window_seconds": 300}

@@ -85,6 +85,7 @@ def create_app(token: str | None = None) -> FastAPI:
         raise RuntimeError(
             "Set CAPACITY_API_KEY to at least 32 printable ASCII characters without spaces"
         )
+    # OpenAPI describes the v1 wire contract, independent of the package release.
     app = FastAPI(
         title="Capacity planner", version="1.0.0", docs_url=None, redoc_url=None
     )
@@ -113,7 +114,7 @@ def create_app(token: str | None = None) -> FastAPI:
     )
     async def create_plan(
         scenario: Scenario,
-        _auth: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
+        _auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> Plan:
         """Calculate an advisory plan. Inspect status even on HTTP 200."""
         result = plan(scenario)

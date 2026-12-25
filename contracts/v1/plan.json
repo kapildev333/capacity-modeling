@@ -67,6 +67,25 @@
         "db_required_qps": {
           "title": "Db Required Qps",
           "type": "number"
+        },
+        "peak_only_pods": {
+          "title": "Peak Only Pods",
+          "type": "integer"
+        },
+        "reserve_pods": {
+          "title": "Reserve Pods",
+          "type": "integer"
+        },
+        "reserve_cost_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reserve Cost Usd"
         }
       },
       "required": [
@@ -75,7 +94,10 @@
         "pods_per_zone",
         "surviving_pods",
         "surviving_capacity_rps",
-        "db_required_qps"
+        "db_required_qps",
+        "peak_only_pods",
+        "reserve_pods",
+        "reserve_cost_usd"
       ],
       "title": "HttpDetails",
       "type": "object"

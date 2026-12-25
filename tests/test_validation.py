@@ -104,3 +104,36 @@ def test_repeated_attestation_is_rejected(tmp_path: Path):
     path.write_text(raw)
     with pytest.raises(ValueError, match="unique keys"):
         validate(path)
+
+
+def test_zone_loss_misses_cannot_hide_in_pooled_metrics(
+    tmp_path: Path, pilot: dict[str, Any]
+):
+    for i, case in enumerate(pilot["cases"]):
+        case.update(
+            mode="normal" if i < 6 else "zone_loss",
+            target_rps=90,
+            measured_ceiling_rps=100,
+            predicted_ceiling_rps=100 if i < 6 else 150,
+        )
+    report = run(tmp_path, pilot)
+    assert report["median_absolute_percentage_error"] == 0
+    assert report["median_absolute_percentage_error_by_mode"]["zone_loss"] == 50
+    assert report["blockers"] == ["median_error_at_most_10_percent"]
+
+
+def test_insufficient_feasible_cases(tmp_path: Path, pilot: dict[str, Any]):
+    for i, case in enumerate(pilot["cases"]):
+        case["predicted_feasible"] = i in (0, 5)
+    report = run(tmp_path, pilot)
+    assert report["feasible_count_by_mode"] == {"normal": 1, "zone_loss": 1}
+    assert report["blockers"] == ["feasible_cases_in_both_modes"]
+
+
+def test_small_error_cannot_override_missed_peak(tmp_path: Path, pilot: dict[str, Any]):
+    pilot["cases"][0].update(
+        predicted_ceiling_rps=1280, measured_ceiling_rps=1150, target_rps=1200
+    )
+    report = run(tmp_path, pilot)
+    assert report["checks"]["median_error_at_most_10_percent"]
+    assert report["blockers"] == ["no_false_safe_cases"]

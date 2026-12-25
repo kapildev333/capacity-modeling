@@ -4,6 +4,7 @@ import csv
 import math
 from datetime import date, timedelta
 from fractions import Fraction
+from io import StringIO
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -24,7 +25,11 @@ def forecast(path: str | Path, *, launch_factor: float = 1.0) -> dict[str, Any]:
         raise ValueError("launch_factor must be in [1, 1000]")
     peaks: list[float] = []
     weeks: list[date] = []
-    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+    with Path(path).open("rb") as source:
+        raw = source.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("peak CSV exceeds 1 MiB")
+    with StringIO(raw.decode("utf-8-sig"), newline="") as stream:
         rows = csv.reader(stream, strict=True)
         try:
             if next(rows, []) != ["week", "peak_rps"]:

@@ -6,6 +6,8 @@ Estimate the fleet needed to serve a peak, lose an availability zone or clear a 
 
 ![Three zones with eight pods each carry 1,200 requests per second before and after losing one zone](diagrams/zone-loss.png)
 
+The primary planning path is the stateless HTTP model through Python or the CLI. It covers stable operation after rerouting. The worker model is experimental. Forecasts, Prometheus input and the HTTP server are optional integrations. All are tested locally. Qualification of one deployment does not validate another.
+
 ## First ten minutes
 
 With Python 3.12 and uv, run these commands from a private checkout. No cloud accounts or API keys are needed.
