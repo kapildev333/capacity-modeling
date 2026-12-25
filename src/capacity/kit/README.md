@@ -30,6 +30,8 @@ The diagnostic needs the Python package. Your application can also use the API d
 
 Run each example from this directory, using only the runtime you already have.
 
+The Node, Go, Java and .NET examples send one scenario to `POST /v1/plans`. Use the Python client, curl example or generated OpenAPI binding for batches. All four command adapters exit zero on a valid infeasible decision. Always inspect the returned status.
+
 | Stack | Command |
 | --- | --- |
 | Node.js 22+ and TypeScript | `node node/plan.mjs < http.json` |

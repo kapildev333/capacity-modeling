@@ -27,6 +27,12 @@ type Client struct {
 	http *http.Client
 }
 
+// Format uses a value receiver so even a dereferenced Client keeps its key
+// and endpoint private in diagnostics, including Go-syntax (%#v) output.
+func (Client) Format(state fmt.State, _ rune) {
+	io.WriteString(state, "client.Client{redacted}")
+}
+
 // HTTPError excludes the response body, credentials and URL.
 type HTTPError struct{ StatusCode int }
 
@@ -74,6 +80,20 @@ func New(origin, key string) (*Client, error) {
 
 func (c *Client) CloseIdleConnections() { c.http.CloseIdleConnections() }
 
+// Preserve standard cancellation signals without returning transport details.
+func requestError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return context.DeadlineExceeded
+	}
+	return errors.New("planner request failed")
+}
+
 // Plan submits one complete scenario. A valid infeasible result is a successful call.
 func (c *Client) Plan(ctx context.Context, scenario []byte) (*Plan, error) {
 	if len(scenario) > MaxScenarioBytes {
@@ -93,13 +113,7 @@ func (c *Client) Plan(ctx context.Context, scenario []byte) (*Plan, error) {
 	req.Header.Set("Accept", "application/json")
 	res, err := c.http.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, context.DeadlineExceeded
-		}
-		return nil, errors.New("planner request failed")
+		return nil, requestError(ctx, err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
@@ -110,7 +124,10 @@ func (c *Client) Plan(ctx context.Context, scenario []byte) (*Plan, error) {
 		return nil, errInvalidPlan
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxPlanBytes+1))
-	if err != nil || len(data) > maxPlanBytes {
+	if err != nil {
+		return nil, requestError(ctx, err)
+	}
+	if len(data) > maxPlanBytes {
 		return nil, errInvalidPlan
 	}
 	return decodePlan(data, input.Model)

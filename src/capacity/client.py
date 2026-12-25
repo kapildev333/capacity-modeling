@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import os
 import re
+from fractions import Fraction
+from time import monotonic
 from types import TracebackType
 from typing import Any, Self
 from urllib.parse import urlsplit
@@ -76,6 +78,7 @@ class Client:
             raise ClientError("Supply a valid planner API key")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ClientError("Timeout must be finite and positive")
+        self._timeout = timeout
         self._http = httpx.Client(
             base_url=_origin(url),
             timeout=timeout,
@@ -115,6 +118,7 @@ class Client:
             raise ClientError("Planner request exceeds its size limit")
         if self._http.is_closed:
             raise ClientError("Planner client is closed")
+        deadline = monotonic() + self._timeout
         try:
             with self._http.stream("POST", path, content=data) as response:
                 if response.status_code != 200:
@@ -134,6 +138,8 @@ class Client:
                     raise ClientError("Expected uncompressed JSON from planner")
                 body = bytearray()
                 for block in response.iter_raw():
+                    if monotonic() >= deadline:
+                        raise ClientError("Planner response timed out")
                     if len(body) + len(block) > 4 * limit:
                         raise ClientError("Planner response exceeds its size limit")
                     body.extend(block)
@@ -173,8 +179,25 @@ class Client:
         except ValueError:
             raise ClientError("Invalid batch contract") from None
         statuses: list[str] = [w.plan.status for w in result.workloads]
+        periods = {item.scenario.root.hours for item in manifest.workloads}
+        hours = next(iter(periods)) if len(periods) == 1 else None
+        costs = [
+            Fraction(str(row.plan.cost_usd))
+            for row in result.workloads
+            if row.plan.cost_usd is not None
+        ]
+        try:
+            total_cost = (
+                float(sum(costs))
+                if hours is not None and len(costs) == len(result.workloads)
+                else None
+            )
+        except OverflowError:
+            raise ClientError("Invalid batch cost") from None
         if (
             len(manifest.workloads) != len(result.workloads)
+            or result.hours != hours
+            or result.total_cost_usd != total_cost
             or result.all_feasible != all(s == "feasible" for s in statuses)
             or any(
                 statuses.count(k) != v
@@ -190,5 +213,9 @@ class Client:
         for item, row in zip(manifest.workloads, result.workloads, strict=True):
             if item.name != row.name:
                 raise ClientError("Unexpected workload in batch response")
+            if (item.scenario.root.unit_hour_usd is None) != (
+                row.plan.cost_usd is None
+            ):
+                raise ClientError("Inconsistent workload cost")
             _match(item.scenario, row.plan)
         return result

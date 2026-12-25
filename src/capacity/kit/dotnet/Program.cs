@@ -21,14 +21,60 @@ static bool Strings(JsonElement array) =>
     array.ValueKind == JsonValueKind.Array &&
     array.EnumerateArray().All(v => v.ValueKind == JsonValueKind.String);
 
+static bool Amount(JsonElement value) =>
+    value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) &&
+    double.IsFinite(n) && n >= 0;
+
+static bool OptionalAmount(JsonElement value) =>
+    value.ValueKind == JsonValueKind.Null || Amount(value);
+
+static bool Details(JsonElement details, string model)
+{
+    if (details.ValueKind != JsonValueKind.Object) return false;
+    if (model == "worker.v1")
+        return Amount(details.GetProperty("required_jobs_s")) &&
+               Amount(details.GetProperty("capacity_jobs_s")) &&
+               Amount(details.GetProperty("drain_seconds"));
+
+    return Amount(details.GetProperty("effective_rps")) &&
+           Amount(details.GetProperty("usable_rps_per_pod")) &&
+           Amount(details.GetProperty("surviving_capacity_rps")) &&
+           Amount(details.GetProperty("db_required_qps")) &&
+           details.GetProperty("pods_per_zone").GetInt64() >= 0 &&
+           details.GetProperty("surviving_pods").GetInt64() >= 0 &&
+           details.GetProperty("peak_only_pods").GetInt64() >= 0 &&
+           details.GetProperty("reserve_pods").GetInt64() >= 0 &&
+           OptionalAmount(details.GetProperty("reserve_cost_usd"));
+}
+
+static bool Constraint(JsonElement item)
+{
+    if (item.ValueKind != JsonValueKind.Object ||
+        string.IsNullOrWhiteSpace(item.GetProperty("name").GetString()) ||
+        !Amount(item.GetProperty("required"))) return false;
+
+    var available = item.GetProperty("available");
+    return item.GetProperty("state").GetString() switch
+    {
+        "unknown" => available.ValueKind == JsonValueKind.Null,
+        "pass" or "fail" => Amount(available),
+        _ => false
+    };
+}
+
 static bool Matches(JsonElement plan, string model) =>
     plan.GetProperty("schema").GetString() == "1.0" &&
     plan.GetProperty("model").GetString() == model &&
     plan.GetProperty("unit").GetString() == (model == "http.v1" ? "pod" : "worker") &&
     plan.GetProperty("total_units").GetInt64() >= 0 &&
     plan.GetProperty("status").GetString() is "illustrative" or "feasible" or "infeasible" or "unverified" &&
-    plan.GetProperty("details").ValueKind == JsonValueKind.Object &&
-    plan.GetProperty("constraints").ValueKind == JsonValueKind.Array &&
+    Details(plan.GetProperty("details"), model) &&
+    plan.GetProperty("constraints").GetArrayLength() > 0 &&
+    plan.GetProperty("constraints").EnumerateArray().All(Constraint) &&
+    OptionalAmount(plan.GetProperty("cost_usd")) &&
+    plan.GetProperty("evidence").ValueKind is JsonValueKind.String or JsonValueKind.Null &&
+    (plan.GetProperty("evaluated_on").GetString() is not string date ||
+        DateOnly.TryParseExact(date, "yyyy-MM-dd", out _)) &&
     Strings(plan.GetProperty("trace")) && Strings(plan.GetProperty("warnings"));
 
 string origin = Environment.GetEnvironmentVariable("CAPACITY_URL") ?? "http://127.0.0.1:8000";

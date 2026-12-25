@@ -57,6 +57,8 @@ def examples() -> dict[str, Any]:
 
 
 def init(directory: Path) -> dict[str, Any]:
+    if directory.resolve().is_relative_to(KIT.resolve().parent):
+        raise ValueError("Choose a project folder outside the installed planner")
     files = {name: (KIT / name).read_bytes() for name in STARTER_FILES}
     samples = examples()
     for name, value in [

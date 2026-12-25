@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,7 +27,11 @@ func TestRunEmitsOnlyTheCompletePlan(t *testing.T) {
 	}))
 	defer s.Close()
 	t.Setenv("CAPACITY_URL", s.URL)
-	t.Setenv("CAPACITY_API_KEY", strings.Repeat("abcdefgh", 4))
+	var key [32]byte
+	if _, err := rand.Read(key[:]); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CAPACITY_API_KEY", hex.EncodeToString(key[:]))
 	var output bytes.Buffer
 	if err := run(context.Background(), strings.NewReader(scenario), &output); err != nil {
 		t.Fatal(err)

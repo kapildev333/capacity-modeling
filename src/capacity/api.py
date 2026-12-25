@@ -101,11 +101,22 @@ def create_app(token: str | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Bound diagnostics when an authenticated manifest contains many bad fields.
+        failures = exc.errors()
         errors = [
-            {"loc": err["loc"], "msg": err["msg"], "type": err["type"]}
-            for err in exc.errors()
+            {
+                "loc": [
+                    part[:128] if isinstance(part, str) else part for part in err["loc"]
+                ],
+                "msg": err["msg"][:256],
+                "type": err["type"],
+            }
+            for err in failures[:100]
         ]
-        return JSONResponse({"detail": errors}, 422)
+        headers = (
+            {"X-Validation-Errors-Truncated": "true"} if len(failures) > 100 else {}
+        )
+        return JSONResponse({"detail": errors}, 422, headers=headers)
 
     @app.get("/healthz")
     async def health() -> dict[str, str]:
@@ -142,6 +153,12 @@ def create_app(token: str | None = None) -> FastAPI:
         _auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> BatchResult:
         """Plan independent workloads in order. Inspect each status and all_feasible."""
-        return BatchResult.model_validate(batch(manifest))
+        result = BatchResult.model_validate(batch(manifest))
+        logger.info(
+            "batch workloads=%s all_feasible=%s",
+            len(result.workloads),
+            result.all_feasible,
+        )
+        return result
 
     return app

@@ -1,6 +1,6 @@
 # Java 17+ HTTP bridge
 
-`Plan.java` uses only the JDK. Run it from a trusted backend. Have the launcher inject `CAPACITY_API_KEY` from the same secret as the server. Use 32–4,096 printable ASCII characters without spaces and at least eight distinct characters. Keep request logging disabled when using credentials.
+`Plan.java` uses only the JDK to call `POST /v1/plans`. **The bridge does not parse or validate the returned plan.** Run it from a trusted backend. Have the launcher inject `CAPACITY_API_KEY` from the same secret as the server. Use 32–4,096 printable ASCII characters without spaces and at least eight distinct characters. Keep request logging disabled when using credentials.
 
 From the directory containing the `java` folder, set `CAPACITY_URL` to the planner origin and run the example. Only literal IPv4 loopback supports HTTP. Use HTTPS elsewhere, without any path, credentials, query or fragment.
 
@@ -19,7 +19,7 @@ java java/Plan.java <<'JSON'
 JSON
 ```
 
-Expect eight workers and an `infeasible` decision, since only seven slots are available. To use your own scenario, run `java java/Plan.java < scenario.json`. A successful HTTP response goes to standard output unchanged. A failed request exits nonzero with a short diagnostic on standard error. HTTP 401 indicates an authentication failure and 422 indicates a scenario validation error.
+The command exits 0 on a successful HTTP response, including an `infeasible` result. Validate the returned JSON in your application before relying on it. Expect eight workers and an `infeasible` decision, since only seven slots are available. To use your own scenario, run `java java/Plan.java < scenario.json`. A successful HTTP response goes to standard output unchanged. A failed request exits nonzero with a short diagnostic on standard error. HTTP 401 indicates an authentication failure and 422 indicates a scenario validation error.
 
 ## Embed in a backend
 

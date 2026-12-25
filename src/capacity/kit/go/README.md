@@ -26,7 +26,7 @@ go run ./cmd/plan <<'JSON'
 JSON
 ```
 
-The example returns 24 pods with `illustrative` status. Standard output contains the complete JSON response, byte for byte. For an input file use `go run ./cmd/plan < scenario.json`. An invalid input, configuration error, request failure or unexpected response produces a nonzero exit and a short message on standard error. HTTP errors report the status code without the response body.
+The example returns 24 pods with `illustrative` status. The command exits 0 for every valid plan, including an `infeasible` result. Standard output contains the complete JSON response, byte for byte. For an input file use `go run ./cmd/plan < scenario.json`. An invalid input, configuration error, request failure or unexpected response produces a nonzero exit and a short message on standard error. HTTP errors report the status code without the response body.
 
 ## Embed in another Go module
 

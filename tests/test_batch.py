@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 from capacity.batch import BatchResult, Manifest, batch
+from capacity.cli import main
 from capacity.core import plan
 
 
@@ -78,18 +79,28 @@ def test_batch_statuses_are_independent(project: dict[str, Any]):
 def test_free_and_unknown_costs_and_mixed_periods(project: dict[str, Any]):
     http, worker = (x["scenario"] for x in project["workloads"])
     http["unit_hour_usd"] = 0.04
-    assert batch(project)["total_cost_usd"] is None
+    missing = "Missing unit prices. No partial cost total is reported."
+    periods = "Cost periods differ. Compare individual workload costs separately."
+    partial = batch(project)
+    assert partial["total_cost_usd"] is None
+    assert missing in partial["warnings"] and periods not in partial["warnings"]
     worker["unit_hour_usd"] = 0
-    assert batch(project)["total_cost_usd"] == 700.8
+    free = batch(project)
+    assert free["total_cost_usd"] == 700.8
+    assert missing not in free["warnings"] and periods not in free["warnings"]
     worker["unit_hour_usd"] = 0.01
     assert batch(project)["total_cost_usd"] == 759.2
     worker["hours"] = 24
     result = batch(project)
     assert result["hours"] is None and result["total_cost_usd"] is None
     assert result["workloads"][1]["plan"]["cost_usd"] == 1.92
+    assert periods in result["warnings"] and missing not in result["warnings"]
+    del http["unit_hour_usd"]
+    assert {periods, missing}.issubset(batch(project)["warnings"])
 
 
-def test_as_of_valid_and_expired(project: dict[str, Any]):
+@pytest.fixture
+def measured(project: dict[str, Any]) -> dict[str, Any]:
     for row in project["workloads"]:
         s = row["scenario"]
         s.update(
@@ -109,7 +120,11 @@ def test_as_of_valid_and_expired(project: dict[str, Any]):
             s["measurement"].update(zones_tested=3, zones_lost_tested=1)
         else:
             s["worker_slots"] = 8
-    then = batch(project, as_of=date(2026, 3, 30))
+    return project
+
+
+def test_as_of_valid_and_expired(measured: dict[str, Any]):
+    then = batch(measured, as_of=date(2026, 3, 30))
     assert then["all_feasible"]
     assert then["evaluated_on"] == "2026-03-30"
     assert all(
@@ -117,11 +132,11 @@ def test_as_of_valid_and_expired(project: dict[str, Any]):
     )
     assert BatchResult.model_validate(then).model_dump(mode="json") == then
     assert any("Shared" in note for note in then["warnings"])
-    expired = batch(project, as_of=date(2026, 3, 31))
+    expired = batch(measured, as_of=date(2026, 3, 31))
     assert not expired["all_feasible"] and expired["status_counts"]["unverified"] == 2
     with pytest.raises(TypeError):
         invalid: Any = "2026-03-31"
-        batch(project, as_of=invalid)
+        batch(measured, as_of=invalid)
 
 
 @pytest.mark.parametrize(
@@ -187,3 +202,63 @@ def test_sdk_example_and_manifest_revalidation():
     manifest.workloads.append(manifest.workloads[0])
     with pytest.raises(ValidationError, match="unique"):
         capacity.batch(manifest)
+
+
+STATUSES = ("feasible", "unverified", "illustrative", "infeasible")
+REPLAY = date(2026, 3, 30)
+
+
+def set_status(scenario: dict[str, Any], status: str) -> None:
+    """Change inputs to exercise the real status rules, including priority."""
+    if status == "infeasible":
+        key = "pod_slots_per_zone" if scenario["model"] == "http.v1" else "worker_slots"
+        scenario[key] = 0
+    elif status == "illustrative":
+        scenario["evidence"] = "synthetic-example"
+    elif status == "unverified":
+        del scenario["measurement"]
+
+
+@pytest.mark.parametrize("checkout", STATUSES)
+@pytest.mark.parametrize("queue", STATUSES)
+def test_batch_cli_status_pairs(
+    measured: dict[str, Any],
+    checkout: str,
+    queue: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+):
+    expected = [checkout, queue]
+    for row, status in zip(measured["workloads"], expected, strict=True):
+        set_status(row["scenario"], status)
+    report = batch(measured, as_of=REPLAY)
+    assert [entry["plan"]["status"] for entry in report["workloads"]] == expected
+    assert report["status_counts"] == {
+        status: expected.count(status) for status in STATUSES
+    }
+    both_feasible = checkout == queue == "feasible"
+    assert report["all_feasible"] is both_feasible
+
+    path = tmp_path / "batch.json"
+    path.write_text(json.dumps(measured))
+    args = ["batch", str(path), "--as-of", REPLAY.isoformat()]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out) == report
+    assert main([*args, "--require-feasible"]) == (0 if both_feasible else 3)
+    assert json.loads(capsys.readouterr().out) == report
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_single_plan_require_feasible(
+    measured: dict[str, Any],
+    status: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+):
+    scenario = measured["workloads"][0]["scenario"]
+    set_status(scenario, status)
+    path = tmp_path / "checkout.json"
+    path.write_text(json.dumps(scenario))
+    args = ["plan", str(path), "--as-of", REPLAY.isoformat(), "--require-feasible"]
+    assert main(args) == (0 if status == "feasible" else 3)
+    assert json.loads(capsys.readouterr().out)["status"] == status

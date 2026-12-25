@@ -111,6 +111,23 @@ test("HTTP errors hide response text and never follow redirect locations", async
   assert.equal(calls, 5);
 });
 
+test("307 cannot replay an authenticated POST to another loopback port", async t => {
+  let destinationCalls = 0;
+  const destination = await local(t, (_request, response) => {
+    destinationCalls++;
+    json(response, expected);
+  });
+  const origin = await local(t, (request, response) => {
+    assert.equal(request.method, "POST");
+    assert.ok(request.headers.authorization === "Bearer " + apiKey);
+    response.writeHead(307, { Location: destination.url + "/v1/plans" });
+    response.end();
+  });
+  assert.notEqual(origin.url, destination.url);
+  await assert.rejects(plan(scenario, origin), { code: "http", status: 307 });
+  assert.equal(destinationCalls, 0);
+});
+
 test("reject partial, malformed, mismatched and oversized responses", async t => {
   let value;
   const options = await local(t, (_request, response) => json(response, value));
