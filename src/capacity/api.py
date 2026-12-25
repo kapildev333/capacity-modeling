@@ -11,8 +11,9 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .batch import BatchResult, Manifest, batch
 from .core import Plan, Scenario, plan
-from .io import MAX_BODY, parse_object
+from .io import MAX_BATCH, MAX_BODY, parse_object
 
 logger = logging.getLogger("uvicorn.error")
 bearer = HTTPBearer(auto_error=False)
@@ -52,15 +53,21 @@ class PlanBoundary:
         ):
             await reject(415, "Send uncompressed application/json")
             return
+        limit = MAX_BATCH if scope["path"] == "/v1/batches" else MAX_BODY
         data = bytearray()
         async for chunk in request.stream():
-            if len(data) + len(chunk) > MAX_BODY:
-                await reject(413, "Scenario exceeds 32 KiB")
+            if len(data) + len(chunk) > limit:
+                await reject(
+                    413,
+                    "Manifest exceeds 1 MiB"
+                    if limit == MAX_BATCH
+                    else "Scenario exceeds 32 KiB",
+                )
                 return
             data.extend(chunk)
         body = bytes(data)
         try:
-            parse_object(body)
+            parse_object(body, max_bytes=limit)
         except ValueError as exc:
             await reject(400, str(exc))
             return
@@ -104,15 +111,14 @@ def create_app(token: str | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post(
-        "/v1/plans",
-        responses={
-            400: {"description": "Invalid or ambiguous JSON"},
-            401: {"description": "Missing or invalid bearer token"},
-            413: {"description": "Request exceeds 32 KiB"},
-            415: {"description": "Unsupported payload encoding"},
-        },
-    )
+    responses: dict[int | str, dict] = {
+        400: {"description": "Invalid or ambiguous JSON"},
+        401: {"description": "Missing or invalid bearer token"},
+        413: {"description": "Request exceeds 32 KiB"},
+        415: {"description": "Unsupported payload encoding"},
+    }
+
+    @app.post("/v1/plans", responses=responses)
     async def create_plan(
         scenario: Scenario,
         _auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
@@ -126,5 +132,16 @@ def create_app(token: str | None = None) -> FastAPI:
             result.total_units,
         )
         return result
+
+    @app.post(
+        "/v1/batches",
+        responses={**responses, 413: {"description": "Manifest exceeds 1 MiB"}},
+    )
+    def create_batch(
+        manifest: Manifest,
+        _auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ) -> BatchResult:
+        """Plan independent workloads in order. Inspect each status and all_feasible."""
+        return BatchResult.model_validate(batch(manifest))
 
     return app

@@ -4,3 +4,8 @@
 !src/capacity/
 !src/capacity/*.py
 **/__pycache__/
+**/obj/
+**/bin/
+**/node_modules/
+**/*.class
+**/.env*

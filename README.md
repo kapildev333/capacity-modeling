@@ -2,7 +2,7 @@
 
 **Capacity modeling means estimating how many resources a service needs to handle the work you expect while staying fast and reliable.** You measure what one copy of the service can do, estimate the busiest period, then ask what happens if something fails.
 
-[Run the example](#first-ten-minutes) · [Dashboard and experiments](docs/platform.md) · [How the planner works](#how-the-planner-works) · [Use it in a project](#use-it-in-a-project) · [Research lab](#research-lab)
+[Run the example](#first-ten-minutes) · [Integrate with your project](docs/integration.md) · [Dashboard and experiments](docs/platform.md) · [How the planner works](#how-the-planner-works) · [Research lab](#research-lab)
 
 ## What if checkout traffic doubles?
 
@@ -90,6 +90,24 @@ Why did a fourth replica help at 90 requests/s only after the database pool chan
 - [Raw trials](labs/factorial.csv) and [negative controls](labs/control.csv). Reproduce locally with k6 via `python -m labs.factorial` and `python -m labs.factorial --control`.
 
 ## Use it in a project
+
+With the CLI installed, run these commands from an existing project's root. Choose a new directory name. The starter leaves the rest of the project untouched.
+
+```sh
+capacity init capacity-kit
+capacity doctor
+capacity batch capacity-kit/project.json
+```
+
+The example plans a checkout service and a mail queue together. It reports **24 pods and 8 workers**. Each workload keeps its own warnings and constraints. [See the batch format](docs/batch.md) before combining workloads that share a database or cluster.
+
+| Choose your integration | Start here |
+| --- | --- |
+| No server or language-specific SDK | [JSON pipes and offline Docker](docs/integration.md#use-as-a-process-in-any-language) |
+| Python | [In-process function](docs/integration.md#connect-your-own-data) or [remote client](src/capacity/kit/README.md#choose-one-adapter) |
+| Backend clients | [Node.js and TypeScript](src/capacity/kit/node/README.md) · [Go](src/capacity/kit/go/README.md) |
+| Runnable HTTP examples | [Java](src/capacity/kit/java/README.md) · [.NET](src/capacity/kit/dotnet/README.md) · [curl](src/capacity/kit/README.md#choose-one-adapter) |
+| Another language | [OpenAPI 3.1 specification](src/capacity/kit/openapi.json) · [Integration guide](docs/integration.md) |
 
 The core package needs no web server. To add your own model, follow the [storage plugin tutorial](docs/extensions.md). The [validation policies](docs/evidence.md) keep exploratory scores separate from pilot checks.
 

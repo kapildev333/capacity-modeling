@@ -1,0 +1,137 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+const scenario = `{"schema":"1.0","model":"worker.v1","arrival_jobs_s":60,"backlog_jobs":6000,"drain_seconds":300,"usable_jobs_s_per_worker":10}`
+const worker = `{"schema":"1.0","model":"worker.v1","status":"infeasible","total_units":8,"unit":"worker",
+"details":{"required_jobs_s":80,"capacity_jobs_s":80,"drain_seconds":300},
+"evidence":null,"evaluated_on":null,"cost_usd":null,"constraints":[{"name":"worker_slots","required":8,"available":7,"state":"fail"}],"trace":["8 workers"],"warnings":["Insufficient slots."],"extra_field":123}`
+const pod = `{"schema":"1.0","model":"http.v1","status":"illustrative","total_units":24,"unit":"pod",
+"details":{"pods_per_zone":8,"surviving_pods":16,"peak_only_pods":15,"reserve_pods":9,"reserve_cost_usd":262.80,"effective_rps":1200,"usable_rps_per_pod":80,"surviving_capacity_rps":1280,"db_required_qps":1200},
+"evidence":"lab","evaluated_on":"2026-01-01","cost_usd":700.8,"constraints":[],"trace":[],"warnings":[]}`
+
+func testKey() string { return strings.Repeat("abcdefgh", 4) }
+
+func serve(t *testing.T, handler http.HandlerFunc) *Client {
+	t.Helper()
+	s := httptest.NewServer(handler)
+	t.Cleanup(s.Close)
+	c, err := New(s.URL+"/", testKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.CloseIdleConnections)
+	return c
+}
+
+func TestSuccessfulPlan(t *testing.T) {
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if string(body) != scenario || r.URL.Path != "/v1/plans" || r.Method != "POST" ||
+			r.Header.Get("Authorization") != "Bearer "+testKey() || r.Header.Get("Content-Type") != "application/json" {
+			t.Error("unexpected request")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		io.WriteString(w, worker)
+	})
+	p, err := c.Plan(context.Background(), []byte(scenario))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(p.Raw) != worker || p.TotalUnits != 8 || p.Status != "infeasible" || p.Constraints[0].State != "fail" {
+		t.Fatal("lost plan data")
+	}
+	if c.http.Transport.(*http.Transport).Proxy != nil || c.http.Timeout <= 0 {
+		t.Fatal("transport settings")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Plan(ctx, []byte(scenario)); !errors.Is(err, context.Canceled) {
+		t.Fatal("expected cancellation")
+	}
+}
+
+func TestOriginsAndKeys(t *testing.T) {
+	for _, u := range []string{"", "http://localhost", "http://127.0.0.1.example.com", "http://example.com", "http://127.0.0.1@elsewhere", "https://name@host", "https://example.com/path", "https://example.com?q", "https://example.com#fragment", "https://", "https://%"} {
+		if _, err := New(u, testKey()); err == nil {
+			t.Errorf("accepted %q", u)
+		}
+	}
+	for _, key := range []string{"", strings.Repeat("x", 40), testKey() + "\n"} {
+		if _, err := New("https://example.com", key); err == nil {
+			t.Error("invalid key")
+		}
+	}
+	if _, err := New("https://example.com:4443", testKey()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNoRedirectAndSanitizedErrors(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("redirect followed") }))
+	defer target.Close()
+	for _, code := range []int{302, 307, 400, 401, 413, 415, 422, 500} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Location", target.URL)
+				w.WriteHeader(code)
+				io.WriteString(w, testKey())
+			})
+			_, err := c.Plan(context.Background(), []byte(scenario))
+			var status *HTTPError
+			if !errors.As(err, &status) || status.StatusCode != code || strings.Contains(err.Error(), testKey()) {
+				t.Fatal("unsafe HTTP error")
+			}
+		})
+	}
+}
+
+func TestStrictContract(t *testing.T) {
+	p, err := decodePlan([]byte(pod), "http.v1")
+	if err != nil || p.TotalUnits != 24 || *p.CostUSD != 700.8 {
+		t.Fatal("lost pod details")
+	}
+	for _, bad := range []string{
+		pod, worker + worker, "null", strings.Replace(worker, `"schema"`, `"schema":"1.0","schema"`, 1),
+		strings.Replace(worker, `"status"`, `"Status":"feasible","status"`, 1),
+		strings.Replace(worker, `"infeasible"`, `"missing"`, 1),
+		strings.Replace(worker, `"total_units":8`, `"total_units":-1`, 1),
+		strings.Replace(worker, `"total_units":8`, `"total_units":null`, 1),
+		strings.Replace(worker, `"total_units":8,`, "", 1),
+		strings.Replace(worker, `"unit":"worker"`, `"unit":"pod"`, 1),
+		strings.Replace(worker, `"available":7,`, "", 1),
+		strings.Replace(worker, `"required_jobs_s":80,`, "", 1),
+		strings.Replace(worker, `"evidence":null,`, "", 1),
+		strings.Replace(worker, `"1.0"`, `"1.1"`, 1),
+		strings.Replace(worker, `"warnings":["Insufficient slots."]`, `"warnings":[null]`, 1),
+	} {
+		if _, err := decodePlan([]byte(bad), "worker.v1"); err == nil {
+			t.Error("invalid result accepted")
+		}
+	}
+}
+
+func TestBoundaries(t *testing.T) {
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, worker+strings.Repeat(" ", maxPlanBytes))
+	})
+	for _, s := range []string{scenario + strings.Repeat(" ", MaxScenarioBytes), "{}", "null", scenario} {
+		if _, err := c.Plan(context.Background(), []byte(s)); err == nil {
+			t.Error("missing error")
+		}
+	}
+	plain := serve(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, worker) })
+	if _, err := plain.Plan(context.Background(), []byte(scenario)); err == nil {
+		t.Fatal("non-JSON media type")
+	}
+}

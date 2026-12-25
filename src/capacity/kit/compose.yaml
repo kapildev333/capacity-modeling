@@ -1,0 +1,20 @@
+services:
+  planner:
+    image: capacity-modeling:0.9.0.dev0
+    pull_policy: never
+    environment:
+      CAPACITY_API_KEY: ${CAPACITY_API_KEY:?Set a random planner key}
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1
+    healthcheck:
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2)"]

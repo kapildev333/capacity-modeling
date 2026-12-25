@@ -21,6 +21,7 @@ for i in $(seq 1 40); do
     sleep 0.5
 done
 curl -fsS "$CAPACITY_URL/healthz"
+capacity doctor --remote
 curl -fsS "$CAPACITY_URL/openapi.json" > "$tmp/openapi.json"
 test "$(curl -so /dev/null -w '%{http_code}' -X POST "$CAPACITY_URL/v1/plans")" = 401
 for kind in http worker; do

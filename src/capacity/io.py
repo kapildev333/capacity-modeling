@@ -5,6 +5,7 @@ import math
 from typing import Any
 
 MAX_BODY = 32 * 1024
+MAX_BATCH = 1024 * 1024
 
 
 def _unique(items: list[tuple[str, Any]]) -> dict[str, Any]:

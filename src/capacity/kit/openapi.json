@@ -1,0 +1,1046 @@
+{
+  "components": {
+    "schemas": {
+      "BatchResult": {
+        "additionalProperties": false,
+        "description": "Independent planning results. Joint deployment feasibility is not evaluated.",
+        "properties": {
+          "all_feasible": {
+            "title": "All Feasible",
+            "type": "boolean"
+          },
+          "evaluated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated On"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "schema": {
+            "const": "1.0",
+            "title": "Schema",
+            "type": "string"
+          },
+          "status_counts": {
+            "$ref": "#/components/schemas/StatusCounts"
+          },
+          "total_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Usd"
+          },
+          "total_units": {
+            "$ref": "#/components/schemas/UnitTotals"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "workloads": {
+            "items": {
+              "$ref": "#/components/schemas/WorkloadResult"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Workloads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema",
+          "evaluated_on",
+          "workloads",
+          "status_counts",
+          "total_units",
+          "hours",
+          "total_cost_usd",
+          "all_feasible",
+          "warnings"
+        ],
+        "title": "BatchResult",
+        "type": "object"
+      },
+      "Constraint": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "pass",
+              "fail",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "required",
+          "available",
+          "state"
+        ],
+        "title": "Constraint",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HttpDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "db_required_qps": {
+            "title": "Db Required Qps",
+            "type": "number"
+          },
+          "effective_rps": {
+            "title": "Effective Rps",
+            "type": "number"
+          },
+          "peak_only_pods": {
+            "title": "Peak Only Pods",
+            "type": "integer"
+          },
+          "pods_per_zone": {
+            "title": "Pods Per Zone",
+            "type": "integer"
+          },
+          "reserve_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserve Cost Usd"
+          },
+          "reserve_pods": {
+            "title": "Reserve Pods",
+            "type": "integer"
+          },
+          "surviving_capacity_rps": {
+            "title": "Surviving Capacity Rps",
+            "type": "number"
+          },
+          "surviving_pods": {
+            "title": "Surviving Pods",
+            "type": "integer"
+          },
+          "usable_rps_per_pod": {
+            "title": "Usable Rps Per Pod",
+            "type": "number"
+          }
+        },
+        "required": [
+          "effective_rps",
+          "usable_rps_per_pod",
+          "pods_per_zone",
+          "surviving_pods",
+          "surviving_capacity_rps",
+          "db_required_qps",
+          "peak_only_pods",
+          "reserve_pods",
+          "reserve_cost_usd"
+        ],
+        "title": "HttpDetails",
+        "type": "object"
+      },
+      "HttpScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "db_budget_qps": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db Budget Qps"
+          },
+          "db_connection_budget": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db Connection Budget"
+          },
+          "db_pool_per_pod": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db Pool Per Pod"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "hours": {
+            "default": 730,
+            "exclusiveMinimum": 0.0,
+            "maximum": 8784.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "measurement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "const": "http.v1",
+            "title": "Model",
+            "type": "string"
+          },
+          "peak_rps": {
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Peak Rps",
+            "type": "number"
+          },
+          "pod_slots_per_zone": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pod Slots Per Zone"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "queries_per_request": {
+            "default": 1,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Queries Per Request",
+            "type": "number"
+          },
+          "retry_multiplier": {
+            "default": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Retry Multiplier",
+            "type": "number"
+          },
+          "schema": {
+            "const": "1.0",
+            "title": "Schema",
+            "type": "string"
+          },
+          "skew_multiplier": {
+            "default": 1,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Skew Multiplier",
+            "type": "number"
+          },
+          "tested_rps_per_pod": {
+            "maximum": 1000000000.0,
+            "minimum": 0.01,
+            "title": "Tested Rps Per Pod",
+            "type": "number"
+          },
+          "unit_hour_usd": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Hour Usd"
+          },
+          "usable_fraction": {
+            "maximum": 1.0,
+            "minimum": 0.01,
+            "title": "Usable Fraction",
+            "type": "number"
+          },
+          "zones": {
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Zones",
+            "type": "integer"
+          },
+          "zones_lost": {
+            "maximum": 31.0,
+            "minimum": 0.0,
+            "title": "Zones Lost",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema",
+          "model",
+          "peak_rps",
+          "tested_rps_per_pod",
+          "usable_fraction",
+          "zones",
+          "zones_lost"
+        ],
+        "title": "HttpScenario",
+        "type": "object"
+      },
+      "Manifest": {
+        "additionalProperties": false,
+        "description": "Versioned batch request with stable, case-sensitive workload names.",
+        "properties": {
+          "schema": {
+            "const": "1.0",
+            "title": "Schema",
+            "type": "string"
+          },
+          "workloads": {
+            "items": {
+              "$ref": "#/components/schemas/Workload"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Workloads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema",
+          "workloads"
+        ],
+        "title": "Manifest",
+        "type": "object"
+      },
+      "Measurement": {
+        "additionalProperties": false,
+        "description": "Operator-attested range of a successful workload and failure test.",
+        "properties": {
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "max_rate_per_unit": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000.0,
+            "title": "Max Rate Per Unit",
+            "type": "number"
+          },
+          "max_total_units": {
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Max Total Units",
+            "type": "integer"
+          },
+          "measured_on": {
+            "format": "date",
+            "title": "Measured On",
+            "type": "string"
+          },
+          "model": {
+            "enum": [
+              "http.v1",
+              "worker.v1"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "profile": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+            "title": "Profile",
+            "type": "string"
+          },
+          "zones_lost_tested": {
+            "default": 0,
+            "maximum": 31.0,
+            "minimum": 0.0,
+            "title": "Zones Lost Tested",
+            "type": "integer"
+          },
+          "zones_tested": {
+            "anyOf": [
+              {
+                "maximum": 32.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zones Tested"
+          }
+        },
+        "required": [
+          "model",
+          "profile",
+          "measured_on",
+          "expires_on",
+          "max_rate_per_unit",
+          "max_total_units"
+        ],
+        "title": "Measurement",
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "$ref": "#/components/schemas/Constraint"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpDetails"
+              },
+              {
+                "$ref": "#/components/schemas/WorkerDetails"
+              }
+            ],
+            "title": "Details"
+          },
+          "evaluated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated On"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "model": {
+            "enum": [
+              "http.v1",
+              "worker.v1"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "schema": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "illustrative",
+              "unverified",
+              "infeasible",
+              "feasible"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_units": {
+            "title": "Total Units",
+            "type": "integer"
+          },
+          "trace": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trace",
+            "type": "array"
+          },
+          "unit": {
+            "enum": [
+              "pod",
+              "worker"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "status",
+          "total_units",
+          "unit",
+          "details",
+          "evidence",
+          "evaluated_on",
+          "constraints",
+          "trace",
+          "cost_usd",
+          "warnings"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
+      "Scenario": {
+        "description": "Flat, versioned request. Register new model tags here and in plan().",
+        "discriminator": {
+          "mapping": {
+            "http.v1": "#/components/schemas/HttpScenario",
+            "worker.v1": "#/components/schemas/WorkerScenario"
+          },
+          "propertyName": "model"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HttpScenario"
+          },
+          {
+            "$ref": "#/components/schemas/WorkerScenario"
+          }
+        ],
+        "title": "Scenario"
+      },
+      "StatusCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "feasible": {
+            "minimum": 0.0,
+            "title": "Feasible",
+            "type": "integer"
+          },
+          "illustrative": {
+            "minimum": 0.0,
+            "title": "Illustrative",
+            "type": "integer"
+          },
+          "infeasible": {
+            "minimum": 0.0,
+            "title": "Infeasible",
+            "type": "integer"
+          },
+          "unverified": {
+            "minimum": 0.0,
+            "title": "Unverified",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feasible",
+          "infeasible",
+          "illustrative",
+          "unverified"
+        ],
+        "title": "StatusCounts",
+        "type": "object"
+      },
+      "UnitTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "pod": {
+            "minimum": 0.0,
+            "title": "Pod",
+            "type": "integer"
+          },
+          "worker": {
+            "minimum": 0.0,
+            "title": "Worker",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pod",
+          "worker"
+        ],
+        "title": "UnitTotals",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkerDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_jobs_s": {
+            "title": "Capacity Jobs S",
+            "type": "number"
+          },
+          "drain_seconds": {
+            "title": "Drain Seconds",
+            "type": "number"
+          },
+          "required_jobs_s": {
+            "title": "Required Jobs S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "required_jobs_s",
+          "capacity_jobs_s",
+          "drain_seconds"
+        ],
+        "title": "WorkerDetails",
+        "type": "object"
+      },
+      "WorkerScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "arrival_jobs_s": {
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Arrival Jobs S",
+            "type": "number"
+          },
+          "backlog_jobs": {
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Backlog Jobs",
+            "type": "integer"
+          },
+          "drain_seconds": {
+            "maximum": 1000000000.0,
+            "minimum": 0.001,
+            "title": "Drain Seconds",
+            "type": "number"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "hours": {
+            "default": 730,
+            "exclusiveMinimum": 0.0,
+            "maximum": 8784.0,
+            "title": "Hours",
+            "type": "number"
+          },
+          "measurement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "const": "worker.v1",
+            "title": "Model",
+            "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "schema": {
+            "const": "1.0",
+            "title": "Schema",
+            "type": "string"
+          },
+          "unit_hour_usd": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Hour Usd"
+          },
+          "usable_jobs_s_per_worker": {
+            "maximum": 1000000000.0,
+            "minimum": 0.001,
+            "title": "Usable Jobs S Per Worker",
+            "type": "number"
+          },
+          "worker_slots": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Slots"
+          }
+        },
+        "required": [
+          "schema",
+          "model",
+          "arrival_jobs_s",
+          "backlog_jobs",
+          "drain_seconds",
+          "usable_jobs_s_per_worker"
+        ],
+        "title": "WorkerScenario",
+        "type": "object"
+      },
+      "Workload": {
+        "additionalProperties": false,
+        "description": "One complete scenario. The label is an identifier, never a file path.",
+        "properties": {
+          "name": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario"
+          }
+        },
+        "required": [
+          "name",
+          "scenario"
+        ],
+        "title": "Workload",
+        "type": "object"
+      },
+      "WorkloadResult": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          }
+        },
+        "required": [
+          "name",
+          "plan"
+        ],
+        "title": "WorkloadResult",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Capacity planner",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/v1/batches": {
+      "post": {
+        "description": "Plan independent workloads in order. Inspect each status and all_feasible.",
+        "operationId": "create_batch_v1_batches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Manifest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid or ambiguous JSON"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "413": {
+            "description": "Manifest exceeds 1 MiB"
+          },
+          "415": {
+            "description": "Unsupported payload encoding"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Batch"
+      }
+    },
+    "/v1/plans": {
+      "post": {
+        "description": "Calculate an advisory plan. Inspect status even on HTTP 200.",
+        "operationId": "create_plan_v1_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scenario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid or ambiguous JSON"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "413": {
+            "description": "Request exceeds 32 KiB"
+          },
+          "415": {
+            "description": "Unsupported payload encoding"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Plan"
+      }
+    }
+  }
+}

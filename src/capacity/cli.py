@@ -11,9 +11,11 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .core import Plan, Scenario, plan
+from .batch import batch
+from .core import Plan, plan
 from .forecast import forecast
-from .io import MAX_BODY, parse_object
+from .integration import doctor, init, schema
+from .io import MAX_BATCH, MAX_BODY, parse_object
 from .telemetry import query_prometheus, read_snapshot
 from .validation import validate
 
@@ -23,6 +25,11 @@ def parser() -> argparse.ArgumentParser:
     cmds = app.add_subparsers(dest="command", required=True)
     size = cmds.add_parser("plan", help="size an HTTP or worker fleet")
     size.add_argument("file", help="scenario JSON path or - for standard input")
+    size.add_argument(
+        "--require-feasible",
+        action="store_true",
+        help="exit 3 unless status is feasible",
+    )
     sim = cmds.add_parser(
         "simulate", help="run a queue, risk or discrete-event experiment"
     )
@@ -46,8 +53,34 @@ def parser() -> argparse.ArgumentParser:
     notes.add_argument(
         "--gguf", type=Path, help="optional trusted model for offline llama-completion"
     )
-    schema = cmds.add_parser("schema", help="emit a JSON Schema")
-    schema.add_argument("kind", choices=["scenario", "plan"])
+    bootstrap = cmds.add_parser(
+        "init", help="create a portable integration starter in a new directory"
+    )
+    bootstrap.add_argument("directory", type=Path)
+    check = cmds.add_parser(
+        "doctor", help="check compatibility using built-in synthetic fixtures"
+    )
+    check.add_argument(
+        "--remote",
+        action="store_true",
+        help="also verify CAPACITY_URL with CAPACITY_API_KEY",
+    )
+    multi = cmds.add_parser(
+        "batch", help="plan independent services and workers together"
+    )
+    multi.add_argument("file", help="workload manifest or - for standard input")
+    multi.add_argument(
+        "--as-of", type=date.fromisoformat, help="replay date YYYY-MM-DD"
+    )
+    multi.add_argument(
+        "--require-feasible",
+        action="store_true",
+        help="exit 3 unless every workload is feasible",
+    )
+    contract = cmds.add_parser("schema", help="emit JSON Schema or OpenAPI")
+    contract.add_argument(
+        "kind", choices=["scenario", "plan", "manifest", "batch", "openapi"]
+    )
     future = cmds.add_parser("forecast", help="forecast the next weekly peak")
     future.add_argument("file")
     future.add_argument("--launch-factor", type=float, default=1.0)
@@ -79,12 +112,22 @@ def execute(args: argparse.Namespace) -> tuple[str | dict[str, Any], int]:
 
         serve(args.port)
         return "Dashboard stopped", 0
-    if args.command in ("plan", "simulate", "compare"):
+    if args.command == "init":
+        return init(args.directory), 0
+    if args.command == "doctor":
+        return doctor(args.remote), 0
+    if args.command in ("plan", "simulate", "compare", "batch"):
+        limit = MAX_BATCH if args.command == "batch" else MAX_BODY
         if args.file == "-":
-            body = sys.stdin.buffer.read(MAX_BODY + 1)
+            body = sys.stdin.buffer.read(limit + 1)
         else:
             with open(args.file, "rb") as stream:
-                body = stream.read(MAX_BODY + 1)
+                body = stream.read(limit + 1)
+        if args.command == "batch":
+            payload = batch(parse_object(body, max_bytes=limit), as_of=args.as_of)
+            return payload, 3 if args.require_feasible and not payload[
+                "all_feasible"
+            ] else 0
         if args.command == "compare":
             from .compare import compare
 
@@ -99,15 +142,13 @@ def execute(args: argparse.Namespace) -> tuple[str | dict[str, Any], int]:
             if args.text
             else result.model_dump(mode="json", by_alias=True)
         )
-        return output, 0
+        return output, 3 if args.require_feasible and result.status != "feasible" else 0
     if args.command == "research":
         from .research import research
 
         return research(args.question, args.sources, args.gguf), 0
     if args.command == "schema":
-        if args.kind == "scenario":
-            return Scenario.model_json_schema(), 0
-        return Plan.model_json_schema(mode="serialization"), 0
+        return schema(args.kind), 0
     if args.command == "forecast":
         return forecast(args.file, launch_factor=args.launch_factor), 0
     if args.command == "validate":

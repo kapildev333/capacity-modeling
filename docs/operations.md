@@ -33,7 +33,7 @@ The Node example supports `CAPACITY_URL` for a trusted HTTPS server. Keep the ke
 
 ## Contract and error handling
 
-Send one uncompressed UTF-8 JSON object up to 32 KiB. Only `POST /v1/plans` accepts scenarios. Liveness and the OpenAPI description are public on the listener. Static examples are tested against the [request](../contracts/v1/scenario.json) and [result](../contracts/v1/plan.json) schemas. Changes to either snapshot require an explicit compatibility review. Cross-field rules such as leaving at least one live zone run in the Python validator. The result schemas are closed. Even adding an optional response field requires a new schema version and a compatibility path for existing clients. The OpenAPI info version tracks the wire contract independently of the package version. A breaking change requires a new major schema, endpoint or model identifier, plus overlap and replay tests for existing consumers.
+Send one uncompressed UTF-8 JSON object. `POST /v1/plans` accepts one scenario up to 32 KiB. `POST /v1/batches` accepts a [manifest](batch.md) up to 1 MiB and 100 workloads. Both require the same bearer authentication. Size the gateway limits for each route. Liveness and the OpenAPI description are public on the listener. Static examples are tested against the [request](../contracts/v1/scenario.json) and [result](../contracts/v1/plan.json) schemas. Changes to either snapshot require an explicit compatibility review. Cross-field rules such as leaving at least one live zone run in the Python validator. The result schemas are closed. Even adding an optional response field requires a new schema version and a compatibility path for existing clients. The OpenAPI info version tracks the wire contract independently of the package version. A breaking change requires a new major schema, endpoint or model identifier, plus overlap and replay tests for existing consumers.
 
 | HTTP | Meaning |
 | --- | --- |
@@ -43,7 +43,7 @@ Send one uncompressed UTF-8 JSON object up to 32 KiB. Only `POST /v1/plans` acce
 | 413 / 415 | Reduce the payload or send uncompressed application/json. |
 | 503 | Capacity limit or unavailable service. Use a bounded retry with jitter, then switch to manual review. |
 
-CLI exit codes are 0 for a successful calculation or passing pilot report, 2 for invalid input or retrieval failure and 3 for a blocked pilot. A successful calculation can be infeasible. Preserve the request, response, date, source revision and evidence ID in the operator's access-controlled records. The planner accepts operator assertions and cannot verify their authenticity.
+CLI exit codes are 0 for a successful calculation or passing pilot report, 2 for invalid input or retrieval failure and 3 for a blocked pilot or failed explicit feasibility check. A successful calculation can be infeasible. Use `--require-feasible` on `capacity plan` or `capacity batch` to retain the report and exit 3 for any status other than feasible. Preserve the request, response, date, source revision and evidence ID in the operator's access-controlled records. The planner accepts operator assertions and cannot verify their authenticity.
 
 ## Operate and roll back
 

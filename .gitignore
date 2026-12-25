@@ -16,3 +16,6 @@ runs/
 *.gguf
 *.sqlite*
 *.duckdb*
+src/capacity/kit/dotnet/bin/
+src/capacity/kit/dotnet/obj/
+*.class
