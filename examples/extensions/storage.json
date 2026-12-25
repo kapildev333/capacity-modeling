@@ -1,0 +1,7 @@
+{
+  "schema": "1.0",
+  "model": "storage.v1",
+  "dataset_gib": 550,
+  "usable_gib_per_volume": 256,
+  "copies": 2
+}

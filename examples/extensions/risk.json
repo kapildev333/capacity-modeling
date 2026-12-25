@@ -1,0 +1,25 @@
+{
+  "schema": "1.0",
+  "model": "risk.v1",
+  "seed": 1729,
+  "draws": 10000,
+  "pods_per_zone": 8,
+  "scenario": {
+    "schema": "1.0",
+    "model": "http.v1",
+    "peak_rps": 1200,
+    "tested_rps_per_pod": 100,
+    "usable_fraction": 0.8,
+    "zones": 3,
+    "zones_lost": 1,
+    "db_budget_qps": 1600,
+    "queries_per_request": 1,
+    "evidence": "synthetic-lab-01"
+  },
+  "observations": [
+    {"peak_rps": 1080, "tested_rps_per_pod": 105},
+    {"peak_rps": 1190, "tested_rps_per_pod": 101},
+    {"peak_rps": 1250, "tested_rps_per_pod": 98},
+    {"peak_rps": 1450, "tested_rps_per_pod": 94}
+  ]
+}

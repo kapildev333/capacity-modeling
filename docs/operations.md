@@ -12,10 +12,10 @@ uvicorn capacity.api:create_app --factory --host 127.0.0.1 --port 8000 --limit-c
 For Docker, use the same key and run this instead of uvicorn.
 
 ```sh
-docker build -t capacity-modeling:0.1.0 .
+docker build -t capacity-modeling:0.9.0.dev0 .
 docker run --rm -d --name capacity-demo -e CAPACITY_API_KEY \
   -p 127.0.0.1:8000:8000 --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --memory 256m --cpus 1 capacity-modeling:0.1.0
+  --memory 256m --cpus 1 capacity-modeling:0.9.0.dev0
 ```
 
 Run the following from a shell with the same token. To stop the demo, run `docker stop capacity-demo` or interrupt uvicorn, then unset the token. The service stores no requests.

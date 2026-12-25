@@ -1,0 +1,14 @@
+{
+  "schema": "1.0",
+  "model": "events.v1",
+  "seed": 1729,
+  "requests": 360,
+  "arrival_rps": 90,
+  "arrival_process": "constant",
+  "service_process": "constant",
+  "replicas": 4,
+  "app_ms": 20,
+  "db_slots": 2,
+  "db_ms": 20,
+  "timeout_ms": 300
+}

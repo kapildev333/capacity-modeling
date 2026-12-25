@@ -24,15 +24,22 @@ Or open the notebook with your editor and select the project kernel. Work throug
 4. Size a **separate hypothetical** API. At 80 usable requests/s per pod, 1,200/s needs 15 working pods. Equal placement across three zones with any two carrying the load needs 24 deployed pods. Raising demand from 1,280/s to 1,281/s adds three pods. Price the reserve and replay the forecast one week at a time without peeking at later weeks.
 5. Replace the API with workers. Each worker processes 10 jobs/s. Eight workers drain 6,000 jobs in 300 seconds while 60/s continue to arrive. Seven take twice as long.
 
+## Choose a laboratory
+
+The [two-service experiment](benchmarks.md) uses the Python environment alone. It supports a local quote service with a downstream catalog, or a loopback GET that you are authorized to load. Each run saves individual observations, a randomized schedule, repeated-window variance and metadata. The k6 exercise below isolates contention inside one process.
+
 ## Repeat the load curve
 
 With k6 on PATH (recorded with k6 v2.4.0), run the following from the checkout. The default sweep takes about 90 seconds. Keep output separate from the committed sample.
 
 ```sh
 uv run --no-sync python -m labs.measure > /tmp/curve.csv
+uv run --no-sync python -m labs.measure --rates 20,25,30 --seconds 5 --repeats 3 > /tmp/custom.csv
 uv run --no-sync python -m labs.measure --db-slots 2 > /tmp/two-slots.csv
 uv run --no-sync python -m labs.measure --app-ms 30 --db-ms 15 > /tmp/slower-app.csv
 ```
+
+Choose 1–10 distinct integer rates between 1 and 100 requests/s, 1–300 seconds per point and 1–3 repeats. The k6 script always uses the built-in service at one, two and three logical replicas. The full run schedules approximately three times the sum of your rates multiplied by seconds and repeats.
 
 Each point starts a fresh loopback-only service on an ephemeral port. Each logical replica has a single in-flight processing slot. A job holds that slot for the application delay (20 ms) plus the database round trip (20 ms) and any database queueing. All replicas share a pool with one database slot by default. A 300 ms timeout covers queueing and service, after which the application returns HTTP 503. A cancelled job may already have consumed resources.
 

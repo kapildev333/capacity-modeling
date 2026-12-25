@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "capacity-storage-example"
+version = "0.1.0"
+description = "Illustrative integer volume sizing extension"
+requires-python = ">=3.12"
+dependencies = ["service-capacity-kit>=0.1,<1"]
+
+[project.entry-points."capacity.models"]
+"storage.v1" = "capacity_storage:plugin"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/capacity_storage"]

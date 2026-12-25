@@ -12,3 +12,7 @@ build/
 .ipynb_checkpoints/
 node_modules/
 capacity-plan.zip
+runs/
+*.gguf
+*.sqlite*
+*.duckdb*

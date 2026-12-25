@@ -8,7 +8,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 ruff check .
 ruff format --check .
-mypy src examples tests labs scripts/smoke_prometheus.py
+mypy src examples tests labs scripts
+python scripts/inventory.py > "$tmp/sbom.json"
 pytest -q --cov=capacity --cov-report=term-missing --cov-fail-under=85
 uv export --locked --extra api --no-dev --no-emit-project --no-header > "$tmp/runtime.txt"
 diff -u requirements-api.txt "$tmp/runtime.txt"
@@ -17,6 +18,18 @@ uv venv --python .venv/bin/python "$tmp/user"
 uv pip install --python "$tmp/user/bin/python" "$tmp/dist/"*.whl
 "$tmp/user/bin/capacity" plan examples/http.json > "$tmp/cli.json"
 "$tmp/user/bin/python" examples/client.py > "$tmp/python.json"
+uv pip install --python "$tmp/user/bin/python" --no-deps examples/extensions/storage
+"$tmp/user/bin/python" - <<'PY'
+import json
+from pathlib import Path
+from capacity.plugins import Registry
+from capacity.dashboard import ASSETS
+assert all((ASSETS/name).is_file() for name in ("index.html","planner.css","planner.js"))
+registry=Registry()
+registry.load("capacity-storage-example","storage.v1")
+assert registry.plan(json.loads(Path("examples/extensions/storage.json").read_text())).total_units==6
+print("Installed extension and dashboard assets passed")
+PY
 python - "$tmp" <<'PY'
 import json, sys
 from pathlib import Path

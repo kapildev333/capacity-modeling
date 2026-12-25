@@ -1,0 +1,34 @@
+{
+  "schema": "benchmark.v1",
+  "started_utc": "2026-12-25T18:05:40.877648+00:00",
+  "target": "demo",
+  "rates": [
+    60
+  ],
+  "seconds": 2,
+  "repeats": 3,
+  "seed": 42,
+  "demo": {
+    "slots": 2,
+    "catalog_ms": 30,
+    "frontend_ms": 8,
+    "catalog_queue_ms": 120
+  },
+  "policy": {
+    "concurrency": 48,
+    "max_bytes": 1048576,
+    "deadline_s": 2,
+    "max_p95_ms": 200,
+    "error_fraction_exclusive": 0.005
+  },
+  "versions": {
+    "fastapi": "0.168.5",
+    "uvicorn": "0.58.0",
+    "httpx": "0.28.1"
+  },
+  "sha256": {
+    "raw.csv": "c848c9635ccfcf9f4c73cd08dae4eca460c6ae670776d49b3f31aba78ecd2d90",
+    "summary.csv": "b4e7d22e96c3e955b28dac58da1c90dff62b4916a2f61be6e774f49381c1d018",
+    "windows.csv": "5c72f0a6bcd082477e27c44328c8c7bd41c8c7e046363f713f62ba079836270e"
+  }
+}

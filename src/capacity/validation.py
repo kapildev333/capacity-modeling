@@ -3,11 +3,11 @@
 from fractions import Fraction
 from pathlib import Path
 from statistics import median
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .io import parse_object
+from .io import MAX_BODY, parse_object
 
 _MAX_BYTES = 8 * 1024 * 1024
 Rate = Annotated[float, Field(ge=1e-6, le=1e15)]
@@ -16,6 +16,39 @@ Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127
 
 class _Record(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class ValidationPolicy(_Record):
+    """Version 1.0 validation rules. Research scores never authorize a pilot."""
+
+    schema_version: Literal["1.0"] = Field(alias="schema")
+    mode: Literal["pilot", "research"]
+    min_cases: int = Field(default=10, ge=1, le=10000)
+    min_feasible_per_mode: int = Field(default=3, ge=1, le=5000)
+    min_five_minute_windows: int = Field(default=3, ge=1, le=10000)
+    max_median_error_percent: float = Field(default=10, ge=0, le=100)
+    max_overprediction_percent: float = Field(default=20, ge=0, le=100)
+    min_shadow_cycles: int = Field(default=2, ge=0, le=1000)
+
+    @model_validator(mode="after")
+    def prevent_pilot_relaxation(self) -> Self:
+        if self.mode == "pilot" and (
+            self.min_cases < 10
+            or self.min_feasible_per_mode < 3
+            or self.min_five_minute_windows < 3
+            or self.max_median_error_percent > 10
+            or self.max_overprediction_percent > 20
+            or self.min_shadow_cycles < 2
+        ):
+            raise ValueError("weaker thresholds require research mode")
+        return self
+
+
+def _load_policy(path: str | Path | None) -> ValidationPolicy:
+    if path is None:
+        return ValidationPolicy.model_validate({"schema": "1.0", "mode": "pilot"})
+    with Path(path).open("rb") as stream:
+        return ValidationPolicy.model_validate(parse_object(stream.read(MAX_BODY + 1)))
 
 
 class Case(_Record):
@@ -69,8 +102,9 @@ def _compare(
     }
 
 
-def validate(path: str | Path) -> dict[str, Any]:
+def validate(path: str | Path, *, policy: str | Path | None = None) -> dict[str, Any]:
     """Report pilot checks. Even a positive result requires service-owner review."""
+    rules = _load_policy(policy)
     with Path(path).open("rb") as stream:
         raw = stream.read(_MAX_BYTES + 1)
     pilot = Pilot.model_validate(parse_object(raw, max_bytes=_MAX_BYTES))
@@ -94,7 +128,9 @@ def validate(path: str | Path) -> dict[str, Any]:
     invalid = [
         c.run_id
         for c in cases
-        if c.five_minute_windows < 3 or c.dropped_iterations or c.generator_saturated
+        if c.five_minute_windows < rules.min_five_minute_windows
+        or c.dropped_iterations
+        or c.generator_saturated
     ]
     unsafe = [
         c.run_id
@@ -134,26 +170,47 @@ def validate(path: str | Path) -> dict[str, Any]:
     }
     current = _compare(pilot.shadow, "current")
     proposed = _compare(pilot.shadow, "proposed")
+    # Preserve legacy keys for default thresholds. Changed limits get neutral
+    # names so reports never print an incorrect numerical threshold.
+    max_median = Fraction(str(rules.max_median_error_percent)) / 100
+    max_worst = Fraction(str(rules.max_overprediction_percent)) / 100
     checks = {
-        "ten_or_more_cases": len(cases) >= 10,
+        ("ten_or_more_cases" if rules.min_cases == 10 else "minimum_cases"): len(cases)
+        >= rules.min_cases,
         "independent_and_frozen": pilot.frozen_before_testing
         and pilot.independent_holdouts,
         "valid_load": not invalid,
-        "feasible_cases_in_both_modes": min(counts.values()) >= 3,
+        "feasible_cases_in_both_modes": min(counts.values())
+        >= rules.min_feasible_per_mode,
         "planned_peak_met_in_both_modes": all(peak_runs.values()),
-        "worst_overprediction_at_most_20_percent": errors[worst] <= Fraction(1, 5),
+        (
+            "worst_overprediction_at_most_20_percent"
+            if rules.max_overprediction_percent == 20
+            else "worst_overprediction_within_limit"
+        ): errors[worst] <= max_worst,
         "all_zones_rehearsed": pilot.all_zones_rehearsed,
-        "median_error_at_most_10_percent": med <= Fraction(1, 10)
-        and all(error <= Fraction(1, 10) for error in mode_errors.values()),
+        (
+            "median_error_at_most_10_percent"
+            if rules.max_median_error_percent == 10
+            else "median_error_within_limit"
+        ): med <= max_median
+        and all(error <= max_median for error in mode_errors.values()),
         "no_false_safe_cases": not unsafe,
-        "two_representative_cycles": sum(c.target_range_observed for c in pilot.shadow)
-        >= 2,
+        (
+            "two_representative_cycles"
+            if rules.min_shadow_cycles == 2
+            else "representative_cycles"
+        ): sum(c.target_range_observed for c in pilot.shadow)
+        >= rules.min_shadow_cycles,
         "no_shadow_slo_misses": proposed["slo_misses"] == 0,
     }
     blockers = [name for name, met in checks.items() if not met]
     if pilot.source != "measured":
         blockers.append("synthetic_data")
+    if rules.mode == "research":
+        blockers.append("research_only")
     return {
+        "policy": rules.model_dump(by_alias=True),
         "source": pilot.source,
         "profile": pilot.profile,
         "cases": len(cases),
@@ -177,5 +234,7 @@ def validate(path: str | Path) -> dict[str, Any]:
         "metrics_pass": all(checks.values()),
         "pass": not blockers,
         "blockers": blockers,
-        "warning": "Operator-attested evidence. Verify raw runs and obtain service-owner sign-off before use.",
+        "warning": "Research score only. Re-run with a pilot policy before review."
+        if rules.mode == "research"
+        else "Operator-attested evidence. Verify raw runs and obtain service-owner sign-off before use.",
     }

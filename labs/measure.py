@@ -17,19 +17,41 @@ from pathlib import Path
 
 import httpx
 import uvicorn
+from fastapi import FastAPI
 
 from .service import Settings, make_app
 
 SCRIPT = Path(__file__).with_name("workload.js").resolve()
 
 
+def parse_rates(text: str) -> tuple[int, ...]:
+    """Parse a short, bounded list of distinct integer rates."""
+    fields = text.split(",")
+    if not 1 <= len(fields) <= 10 or any(
+        len(f) > 3 or not f.isascii() or not f.isdigit() for f in fields
+    ):
+        raise argparse.ArgumentTypeError(
+            "Use 1–10 comma-separated positive integer rates"
+        )
+    rates = tuple(int(f) for f in fields)
+    if not all(1 <= r <= 100 for r in rates) or len(set(rates)) != len(rates):
+        raise argparse.ArgumentTypeError("Rates must be distinct and between 1 and 100")
+    return rates
+
+
 @contextmanager
 def serve(config: Settings) -> Iterator[int]:
+    with serve_app(make_app(config)) as port:
+        yield port
+
+
+@contextmanager
+def serve_app(app: FastAPI) -> Iterator[int]:
     # Bind before running the server to exclude port reuse by another service.
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         server = uvicorn.Server(
-            uvicorn.Config(make_app(config), log_level="warning", lifespan="off")
+            uvicorn.Config(app, log_level="warning", lifespan="on", ws="none")
         )
         thread = threading.Thread(
             target=server.run, kwargs={"sockets": [sock]}, daemon=True
@@ -108,7 +130,8 @@ def run(config: Settings, rate: int, seconds: int) -> dict[str, float | str]:
 
 def main() -> int:
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--seconds", type=int, default=4)
+    cli.add_argument("--seconds", "--duration", type=int, default=4)
+    cli.add_argument("--rates", type=parse_rates, default="15,35,60")
     cli.add_argument("--repeats", type=int, default=2)
     cli.add_argument("--app-ms", type=int, default=20)
     cli.add_argument("--db-ms", type=int, default=20)
@@ -127,7 +150,7 @@ def main() -> int:
     for trial in range(1, args.repeats + 1):
         for n in (1, 2, 3):
             config = Settings(n, args.db_slots, args.app_ms, args.db_ms)
-            for rate in (15, 35, 60):
+            for rate in args.rates:
                 row = {"trial": trial, **run(config, rate, args.seconds)}
                 if writer is None:
                     writer = csv.DictWriter(

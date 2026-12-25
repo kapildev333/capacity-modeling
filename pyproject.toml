@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "service-capacity-kit"
-version = "0.1.0"
+version = "0.9.0.dev0"
 description = "Explainable, offline-first capacity planning for HTTP services and workers"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -27,6 +27,8 @@ dev = [
   "jsonschema>=4.23",
   "types-jsonschema",
   "pip-audit>=2.9",
+  "packaging>=25",
+  "cyclonedx-python-lib>=11,<12",
 ]
 
 [project.scripts]

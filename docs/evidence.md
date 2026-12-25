@@ -78,3 +78,47 @@ The following thresholds are this project's initial pilot policy. In addition to
 5. Observe at least two distinct shadow peak cycles reaching the intended operating range. For each cycle supply the current and proposed policy's comparable USD cost, SLO misses and false alarms. Use a matched isolated replay to evaluate the proposed policy while production still runs its existing policy. The report sums the two policies separately. Any proposed-policy SLO miss blocks approval. Cost and false alarms require owner judgment.
 
 The report lists missing checks in `blockers`. An unsupported workload, stale measurement, unknown dependency ceiling or unresolved operational issue still requires manual review. These tools never apply infrastructure changes.
+
+## Configure a validation policy
+
+Save the policy with each experiment so a reviewer can replay the decision. With no `--policy`, the existing pilot thresholds and check names remain unchanged. The report includes the effective settings in `policy`. The Python equivalent is `validate(path, policy=policy_path)` from `capacity.validation`.
+
+```sh
+capacity validate examples/evidence/pilot.json --policy examples/evidence/policy.json
+capacity validate examples/evidence/pilot.json --policy examples/evidence/research-policy.json
+```
+
+Both examples intentionally exit 3. The [stricter policy](../examples/evidence/policy.json) requires 12 cases, three representative cycles and median error ≤5%. The fixture has ten cases, two cycles and 5.96% median error during zone loss. Its pooled median of 4.63% would hide the problem.
+
+The [research policy](../examples/evidence/research-policy.json) lets you evaluate smaller experiments. Its score is `metrics_pass`. A research report always has `pass: false` and includes `research_only` in `blockers`, even for measured input. Choose pilot criteria before collecting fresh holdouts. Never authorize changes from a research score.
+
+Each policy is a JSON object up to 32 KiB. Set `schema` to `"1.0"` and `mode` to `"pilot"` or `"research"`. Other fields are optional. Pilot mode permits stricter thresholds only.
+
+| Setting | Default | Meaning |
+| --- | ---: | --- |
+| `min_cases` | 10 | Distinct holdout runs |
+| `min_feasible_per_mode` | 3 | Predicted-feasible cases in each mode |
+| `min_five_minute_windows` | 3 | Complete steady windows per rate |
+| `max_median_error_percent` | 10 | Maximum median absolute percentage error overall and per mode |
+| `max_overprediction_percent` | 20 | Limit on a single optimistic prediction |
+| `min_shadow_cycles` | 2 | Representative peak cycles |
+
+Research mode allows as few as one case per operating mode, one window per rate and zero shadow cycles. It still reports missing peak coverage, false-safe decisions, generator problems and missing attestations. Error thresholds use percentage points. Unknown fields, invalid numeric types and unsupported versions fail with exit 2.
+
+## Import OpenTelemetry metrics locally
+
+```sh
+capacity telemetry --otel examples/evidence/otel.json --service checkout
+python examples/evidence/compare_windows.py
+```
+
+The [example](../examples/evidence/compare_windows.py) reads two synthetic exports for the same interval and checks agreement at 1,200 requests/s, a 0.0025 server error fraction and a 150 ms p95. It uses `read_otel(path, service="checkout")` from `capacity.otel`. The optional service name becomes required when several services report durations. This importer reads local files only. No Collector or telemetry backend is needed to try the example.
+
+Use one [OTLP JSON](https://opentelemetry.io/docs/specs/otlp/) export request per file, up to 8 MiB. The supported profile follows the [HTTP server metric conventions](https://opentelemetry.io/docs/specs/semconv/http/http-metrics/).
+
+- Select the resource attribute `service.name`. Use distinct resource attributes, such as `service.instance.id`, for each replica. Duplicate streams are rejected.
+- Supply `http.server.request.duration` as an explicit histogram in seconds. Use delta temporality (`aggregationTemporality` equal to 1) and the same positive bucket boundaries, start and end timestamps across all selected points. Export delta windows upstream if your SDK emits cumulative histograms. Unaligned windows and cumulative counters cannot safely be combined here.
+- Include `http.response.status_code` as an integer attribute. This importer measures the fraction of 5xx responses. Missing codes, flagged points and inconsistent counts block the report. Check for requests with no HTTP response separately.
+- Each OTLP bucket counts the observations in one interval. The importer sums these counts across streams, converts them to cumulative counts, then uses the same p95 interpolation as the Prometheus importer. Throughput is the total observation count divided by elapsed seconds. The result contains aggregate measurements and the selected service name.
+
+Check that the exporting system captured every replica and that the averaging window matches your proposed SLO. A single export cannot establish peak offered demand, sustainable per-pod capacity or pilot readiness.

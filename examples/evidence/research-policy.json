@@ -1,0 +1,10 @@
+{
+  "schema": "1.0",
+  "mode": "research",
+  "min_cases": 4,
+  "min_feasible_per_mode": 1,
+  "min_five_minute_windows": 1,
+  "max_median_error_percent": 15,
+  "max_overprediction_percent": 25,
+  "min_shadow_cycles": 0
+}

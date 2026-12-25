@@ -1,0 +1,82 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "demo"
+          },
+          "metrics": [
+            {
+              "name": "http.server.request.duration",
+              "unit": "s",
+              "histogram": {
+                "aggregationTemporality": 1,
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "http.response.status_code",
+                        "value": {
+                          "intValue": "200"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1767225300000000000",
+                    "timeUnixNano": "1767225600000000000",
+                    "count": "359100",
+                    "explicitBounds": [
+                      0.05,
+                      0.1,
+                      0.2
+                    ],
+                    "bucketCounts": [
+                      "180000",
+                      "144000",
+                      "35100",
+                      "0"
+                    ]
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "http.response.status_code",
+                        "value": {
+                          "intValue": "500"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1767225300000000000",
+                    "timeUnixNano": "1767225600000000000",
+                    "count": "900",
+                    "explicitBounds": [
+                      0.05,
+                      0.1,
+                      0.2
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "900",
+                      "0"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "schema": "1.0",
+  "cases": [
+    {
+      "name": "peak",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 0,
+        "db_budget_qps": 1600,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04
+      },
+      "surge_per_zone": 0
+    },
+    {
+      "name": "zone-loss",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 1,
+        "db_budget_qps": 1600,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04
+      },
+      "surge_per_zone": 0
+    },
+    {
+      "name": "uneven-routing",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 1,
+        "db_budget_qps": 1600,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04,
+        "skew_multiplier": 1.2
+      },
+      "surge_per_zone": 0
+    },
+    {
+      "name": "retries",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 1,
+        "db_budget_qps": 1600,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04,
+        "retry_multiplier": 1.25
+      },
+      "surge_per_zone": 0
+    },
+    {
+      "name": "database-limit",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 1,
+        "db_budget_qps": 1000,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04
+      },
+      "surge_per_zone": 0
+    },
+    {
+      "name": "rollout",
+      "scenario": {
+        "schema": "1.0",
+        "model": "http.v1",
+        "peak_rps": 1200,
+        "tested_rps_per_pod": 100,
+        "usable_fraction": 0.8,
+        "zones": 3,
+        "zones_lost": 1,
+        "db_budget_qps": 1600,
+        "queries_per_request": 1,
+        "evidence": "synthetic-lab-01",
+        "profile": "checkout-v1",
+        "pod_slots_per_zone": 10,
+        "db_pool_per_pod": 4,
+        "db_connection_budget": 120,
+        "unit_hour_usd": 0.04,
+        "retry_multiplier": 1.25
+      },
+      "surge_per_zone": 1
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": "1.0",
+  "model": "queue.v1",
+  "servers": 2,
+  "arrival_rps": 10,
+  "service_rps_per_server": 10,
+  "wait_target_ms": 100
+}

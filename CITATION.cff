@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "For internal references, cite the exact revision and the study configuration."
+title: "Capacity modeling for cloud services"
+type: software
+authors:
+  - name: "Capacity Project"
+version: "0.9.0.dev0"
+abstract: "Offline scenarios, simulation and reproducible capacity experiments for software services."

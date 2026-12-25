@@ -3,6 +3,7 @@
 import math
 import re
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -66,11 +67,21 @@ def _summarize(snapshot: Any) -> dict[str, Any]:
     count = histogram.pop("+Inf", None)
     if not histogram or count is None or not math.isclose(total, count, rel_tol=0.01):
         raise ValueError("incomplete histogram or inconsistent request totals")
+    return {
+        "evaluation_unix": stamp,
+        "window_seconds": None,
+        "throughput_rps": total,
+        "error_fraction": failed / total,
+        **_latency(sorted((float(k), v) for k, v in histogram.items()), count),
+    }
+
+
+def _latency(cumulative: Sequence[tuple[float, float]], count: float) -> dict[str, Any]:
     # Classic buckets are cumulative rates. A percentile in the open tail
     # cannot be bounded, even when we have a last finite boundary.
     lower = prev = 0.0
     p95 = None
-    for upper, rate in sorted((float(k), v) for k, v in histogram.items()):
+    for upper, rate in cumulative:
         if not lower < upper <= 1e9 or not prev <= rate <= count:
             raise ValueError("invalid classic duration histogram")
         target = count * 0.95
@@ -78,10 +89,6 @@ def _summarize(snapshot: Any) -> dict[str, Any]:
             p95 = lower + (upper - lower) * (target - prev) / (rate - prev)
         lower, prev = upper, rate
     return {
-        "evaluation_unix": stamp,
-        "window_seconds": None,
-        "throughput_rps": total,
-        "error_fraction": failed / total,
         "p95_ms": round(p95 * 1000, 9) if p95 is not None else None,
         "warnings": []
         if p95 is not None

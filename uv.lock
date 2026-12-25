@@ -1751,7 +1751,7 @@ wheels = [
 
 [[package]]
 name = "service-capacity-kit"
-version = "0.1.0"
+version = "0.9.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -1766,10 +1766,12 @@ api = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "cyclonedx-python-lib" },
     { name = "ipykernel" },
     { name = "jsonschema" },
     { name = "mypy" },
     { name = "nbclient" },
+    { name = "packaging" },
     { name = "pip-audit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1788,10 +1790,12 @@ provides-extras = ["api"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "cyclonedx-python-lib", specifier = ">=11,<12" },
     { name = "ipykernel", specifier = ">=6.29" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "mypy", specifier = ">=1.17" },
     { name = "nbclient", specifier = ">=0.10" },
+    { name = "packaging", specifier = ">=25" },
     { name = "pip-audit", specifier = ">=2.9" },
     { name = "pytest", specifier = ">=8,<10" },
     { name = "pytest-cov", specifier = ">=6" },

@@ -84,3 +84,14 @@ def test_recorded_curve() -> None:
             == row["verdict"]
         )
         assert 0 <= metrics["goodput_rps"] <= metrics["completed_rps"]
+
+
+def test_custom_measurement_rates() -> None:
+    import argparse
+
+    from labs.measure import parse_rates
+
+    assert parse_rates("1,10,100") == (1, 10, 100)
+    for invalid in ("", "12,", "0", "101", "3,3", "2.5", "1,2,3,4,5,6,7,8,9,10,11"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            parse_rates(invalid)

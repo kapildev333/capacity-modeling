@@ -2,7 +2,7 @@
 
 **Capacity modeling means estimating how many resources a service needs to handle the work you expect while staying fast and reliable.** You measure what one copy of the service can do, estimate the busiest period, then ask what happens if something fails.
 
-[Run the example](#first-ten-minutes) · [How the planner works](#how-the-planner-works) · [Use it in a project](#use-it-in-a-project) · [Research lab](#research-lab)
+[Run the example](#first-ten-minutes) · [Dashboard and experiments](docs/platform.md) · [How the planner works](#how-the-planner-works) · [Use it in a project](#use-it-in-a-project) · [Research lab](#research-lab)
 
 ## What if checkout traffic doubles?
 
@@ -42,7 +42,7 @@ A **scenario** is a set of assumptions you want to test. Give the planner a traf
 
 **Read the status alongside the count.** The original example is `illustrative` because its numbers are synthetic. It also warns that we haven't checked whether each zone has space for eight pods. [Learn how to interpret every status](docs/models.md#decisions-in-order-of-priority).
 
-**Release 0.1.0 · Pilot candidate.** The planner is read-only and runs offline unless you request a Prometheus query. It never deploys or scales anything. Start with the stateless HTTP model through Python or the command line. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
+**[Private development build 0.9.0.dev0](docs/release.md).** The planner is read-only and runs offline unless you request a Prometheus query. It never deploys or scales anything. Start with the stateless HTTP model through Python or the command line. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
 
 **Editable Excalidraw diagrams** · [Sale peak](diagrams/sale-peak.excalidraw) · [Zone loss](diagrams/zone-loss.excalidraw) · [Database limit](diagrams/database-limit.excalidraw) · [Planner flow](diagrams/planner-flow.excalidraw)
 
@@ -56,7 +56,10 @@ source .venv/bin/activate
 capacity plan examples/http.json --text
 capacity plan examples/worker.json
 python -m labs.failover
+capacity dashboard
 ```
+
+Open the printed loopback address. Pin the current plan, lower the database budget to 1,000 and inspect the failed limit. Switch to queue workers to explore deadlines. Stop with Ctrl-C. The [walkthrough](docs/platform.md) explains every step.
 
 For a small installation in an existing Python environment, use `python -m pip install .` for the library and CLI or `python -m pip install '.[api]'` to add the service. The labs and local checks use the uv environment above.
 
@@ -69,6 +72,17 @@ For a small installation in an existing Python environment, use `python -m pip i
 
 ## Research lab
 
+| What would you like to try? | Local command |
+| --- | --- |
+| [Compare peak, outages, retries and rollout costs](docs/compare.md) | `capacity compare examples/extensions/compare.json` |
+| [Estimate wait times with Erlang C](docs/simulation.md) | `capacity simulate examples/extensions/queue.json` |
+| [Explore the risk of undersizing](docs/simulation.md) | `capacity simulate examples/extensions/risk.json` |
+| [Simulate queues, timeouts and database contention](docs/simulation.md) | `capacity simulate examples/extensions/events.json` |
+| [Load-test two local services](docs/benchmarks.md) | `python -m labs.benchmark --output runs/demo` |
+| [Build a report and SQLite database](docs/platform.md#reproduce-the-research) | `python -m labs.reproduce runs/study-01` |
+| [Find evidence and optionally use local AI](docs/platform.md#explore-local-evidence-with-optional-ai) | `capacity research "Little's law" docs/research.md` |
+| [Compare Prometheus and OpenTelemetry](docs/evidence.md) | `python examples/evidence/compare_windows.py` |
+
 Why did a fourth replica help at 90 requests/s only after the database pool changed? Investigate with the [worked experiment](docs/study.md), then open [labs/research.html](labs/research.html) in a local browser. The three offline exercises show the measured intervention, variability in queueing and the effect of parallel calls on tail risk.
 
 - [Ten papers and six books](docs/research.md) with source links, reading locations, worked examples and limits.
@@ -76,6 +90,8 @@ Why did a fourth replica help at 90 requests/s only after the database pool chan
 - [Raw trials](labs/factorial.csv) and [negative controls](labs/control.csv). Reproduce locally with k6 via `python -m labs.factorial` and `python -m labs.factorial --control`.
 
 ## Use it in a project
+
+The core package needs no web server. To add your own model, follow the [storage plugin tutorial](docs/extensions.md). The [validation policies](docs/evidence.md) keep exploratory scores separate from pilot checks.
 
 ```python
 import json

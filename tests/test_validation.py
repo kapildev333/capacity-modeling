@@ -177,3 +177,83 @@ def test_worst_overprediction_boundary(tmp_path: Path, pilot: dict[str, Any]):
         assert run(tmp_path, pilot)["blockers"] == [
             "worst_overprediction_at_most_20_percent"
         ]
+
+
+def test_stricter_policy_can_block_measured_cases(
+    tmp_path: Path, pilot: dict[str, Any]
+):
+    default = run(tmp_path, pilot)
+    assert default["pass"]
+    assert default["policy"]["mode"] == "pilot"
+    result = validate(tmp_path / "pilot.json", policy=EXAMPLE.with_name("policy.json"))
+    assert result["policy"]["schema"] == "1.0"
+    assert not result["pass"]
+    assert "minimum_cases" in result["blockers"]
+    assert "representative_cycles" in result["blockers"]
+
+
+def test_research_score_cannot_pass_pilot(tmp_path: Path, pilot: dict[str, Any]):
+    pilot["shadow"] = []
+    cases = pilot["cases"]
+    pilot["cases"] = cases[:2] + cases[-2:]
+    for row in pilot["cases"]:
+        row["five_minute_windows"] = 1
+    assert not run(tmp_path, pilot)["pass"]
+    report = validate(
+        tmp_path / "pilot.json", policy=EXAMPLE.with_name("research-policy.json")
+    )
+    assert report["metrics_pass"]
+    assert report["blockers"] == ["research_only"]
+    assert not report["pass"]
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("schema", "2.0"),
+        ("mode", "unrecognized"),
+        ("min_cases", 9),
+        ("min_cases", True),
+        ("min_feasible_per_mode", 2),
+        ("min_five_minute_windows", 2),
+        ("min_shadow_cycles", 1),
+        ("max_median_error_percent", 10.1),
+        ("max_overprediction_percent", 20.01),
+        ("allow_synthetic", True),
+    ],
+)
+def test_weaker_or_invalid_pilot_rules_rejected(tmp_path: Path, name: str, value: Any):
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps({"schema": "1.0", "mode": "pilot", name: value}))
+    with pytest.raises(ValueError):
+        validate(EXAMPLE, policy=path)
+
+
+def test_zero_percent_policy_enforced(tmp_path: Path):
+    path = tmp_path / "rules.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": "1.0",
+                "mode": "pilot",
+                "max_median_error_percent": 0,
+                "max_overprediction_percent": 0,
+            }
+        )
+    )
+    report = validate(EXAMPLE, policy=path)
+    assert report["blockers"] == [
+        "worst_overprediction_within_limit",
+        "median_error_within_limit",
+        "synthetic_data",
+    ]
+
+
+def test_cli_policy_and_default_results(capsys: pytest.CaptureFixture[str]):
+    from capacity.cli import main
+
+    assert main(["validate", str(EXAMPLE)]) == 3
+    assert json.loads(capsys.readouterr().out) == validate(EXAMPLE)
+    policy = EXAMPLE.with_name("research-policy.json")
+    assert main(["validate", str(EXAMPLE), "--policy", str(policy)]) == 3
+    assert json.loads(capsys.readouterr().out) == validate(EXAMPLE, policy=policy)
