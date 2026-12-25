@@ -326,3 +326,27 @@ def test_database_pool_and_price_of_reserve():
 
 def test_hot_zone_exceeds_reserve():
     assert plan({**HTTP, "skew_multiplier": 1.1}).total_units == 27
+
+
+def test_advisory_scope_warnings():
+    p = plan({**MEASURED, "zones_lost": 0, "peak_rps": 0}, as_of=DAY)
+    assert p.status == "feasible"
+    assert all(
+        any(word in w for w in p.warnings)
+        for word in ("Pilot", "Zero demand", "No zone")
+    )
+    p = plan(
+        {**MEASURED, "peak_rps": 400, "skew_multiplier": 1.9, "retry_multiplier": 1.3},
+        as_of=DAY,
+    )
+    assert any("tested ranges" in w for w in p.warnings)
+
+
+def test_equal_placement_minimality_by_enumeration():
+    for zones in range(2, 7):
+        for lost in range(zones):
+            for rps in (0, 1, 79, 80, 81, 159, 160, 161, 1200, 1281):
+                p = plan(HTTP | {"zones": zones, "zones_lost": lost, "peak_rps": rps})
+                # Search the candidate layouts without using the sizing formula.
+                first = next(n for n in range(20) if (zones - lost) * n * 80 >= rps)
+                assert p.total_units == first * zones

@@ -135,3 +135,50 @@ def test_offline_cli(capsys):
     assert json.loads(capsys.readouterr().out)["throughput_rps"] > 0
     assert main(["validate", "examples/evidence/pilot.json"]) == 3
     assert not json.loads(capsys.readouterr().out)["pass"]
+
+
+def test_ambiguous_or_invalid_auth():
+    with pytest.raises(RuntimeError):
+        create_app("a" * 40)
+    assert (
+        request(HTTP, HEADERS | {"Authorization": "Bearer " + TOKEN[::-1]}).status_code
+        == 401
+    )
+
+    async def verify():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app(TOKEN)), base_url="http://test"
+        ) as client:
+            headers = [*HEADERS.items(), ("Authorization", "Bearer " + TOKEN)]
+            assert (
+                await client.post("/v1/plans", content=HTTP, headers=headers)
+            ).status_code == 401
+            assert (await client.put("/v1/plans", content=HTTP)).status_code == 401
+
+    asyncio.run(verify())
+
+
+def test_cli_replays_evidence_expiry(tmp_path, capsys):
+    data = json.loads(HTTP)
+    data.update(
+        evidence="lab-2",
+        profile="demo",
+        pod_slots_per_zone=8,
+        db_pool_per_pod=2,
+        db_connection_budget=48,
+        measurement={
+            "model": "http.v1",
+            "profile": "demo",
+            "measured_on": "2026-04-01",
+            "expires_on": "2026-05-01",
+            "max_rate_per_unit": 100,
+            "max_total_units": 24,
+            "zones_tested": 3,
+            "zones_lost_tested": 1,
+        },
+    )
+    path = tmp_path / "input.json"
+    path.write_text(json.dumps(data))
+    for day, expect in [("2026-05-01", "feasible"), ("2026-05-02", "unverified")]:
+        assert main(["plan", str(path), "--as-of", day]) == 0
+        assert json.loads(capsys.readouterr().out)["status"] == expect

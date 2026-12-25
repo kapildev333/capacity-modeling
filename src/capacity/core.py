@@ -328,6 +328,21 @@ def plan(raw: Scenario | dict[str, Any], *, as_of: date | None = None) -> Plan:
         status = "unverified"
     else:
         status = "feasible"
+    # These messages describe the limits of the calculation, independently
+    # of the preceding resource checks and measurements.
+    if status == "feasible":
+        warnings.append(
+            "Pilot validation was not checked. Verify the separate report for this profile and peak."
+        )
+    if total == 0:
+        warnings.append("Zero demand. Apply any minimum warm fleet separately.")
+    if isinstance(s, HttpScenario):
+        if not s.zones_lost:
+            warnings.append("No zone failure allowance requested.")
+        if s.retry_multiplier > 1 or s.skew_multiplier > 1:
+            warnings.append(
+                "Skew and retries affect sizing. Their tested ranges are not checked by this model."
+            )
     if (
         isinstance(details, WorkerDetails)
         and details.capacity_jobs_s == details.required_jobs_s

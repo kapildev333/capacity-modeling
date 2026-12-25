@@ -20,7 +20,7 @@ The CLI emits JSON by default. Its exit code indicates whether the request was p
 | `unverified` | Evidence is missing, expired, outside scope, or a required limit is unknown. | Inspect `warnings` and the `unknown` entries in `constraints`. Collect the missing data. |
 | `feasible` | The supplied assumptions fit the declared test envelope and resource budgets. | Verify the behavior in staging and review pilot results with the service owner. |
 
-No status authorizes a deployment. The solver checks consistency of supplied claims. It cannot authenticate a measurement, determine placement on live nodes or tell whether a load generator achieved its target. Retain the scenario and underlying measurements alongside the returned plan.
+No status authorizes a deployment. The planner never consults pilot reports. Match the measurement profile and effective peak to a separately passing report. Check the tested retry and routing conditions manually, since the measurement block cannot attest to those ranges. The solver checks consistency of supplied claims. It cannot authenticate a measurement, determine placement on live nodes or tell whether a load generator achieved its target. Retain the scenario and underlying measurements alongside the returned plan.
 
 ## HTTP replicas
 

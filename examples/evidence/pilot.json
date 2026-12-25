@@ -1,5 +1,6 @@
 {
   "source": "synthetic",
+  "planned_peak_rps": 1200,
   "profile": "demo-v1",
   "frozen_before_testing": true,
   "independent_holdouts": true,

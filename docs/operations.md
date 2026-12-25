@@ -2,7 +2,7 @@
 
 ## Start locally
 
-Use the virtual environment from the [quick start](../README.md). Generate a fresh token for this session. Send it through the environment, never a query parameter. The service refuses to start without at least 32 printable ASCII characters without spaces.
+Use the virtual environment from the [quick start](../README.md). Generate a fresh token for this session. Send it through the environment, never a query parameter. The service refuses to start without at least 32 printable ASCII characters without spaces and eight distinct characters. This rejects common placeholders. Always generate a random secret.
 
 ```sh
 export CAPACITY_API_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
@@ -33,7 +33,7 @@ The Node example supports `CAPACITY_URL` for a trusted HTTPS server. Keep the ke
 
 ## Contract and error handling
 
-Send one uncompressed UTF-8 JSON object up to 32 KiB. Only `POST /v1/plans` accepts scenarios. Liveness and the OpenAPI description are public on the listener. Static examples are tested against the [request](../contracts/v1/scenario.json) and [result](../contracts/v1/plan.json) schemas. Changes to either snapshot require an explicit compatibility review. Cross-field rules such as leaving at least one live zone run in the Python validator. Clients should ignore new optional response fields. The OpenAPI info version tracks the wire contract independently of the package version. A breaking change requires a new major schema, endpoint or model identifier, plus overlap and replay tests for existing consumers.
+Send one uncompressed UTF-8 JSON object up to 32 KiB. Only `POST /v1/plans` accepts scenarios. Liveness and the OpenAPI description are public on the listener. Static examples are tested against the [request](../contracts/v1/scenario.json) and [result](../contracts/v1/plan.json) schemas. Changes to either snapshot require an explicit compatibility review. Cross-field rules such as leaving at least one live zone run in the Python validator. The result schemas are closed. Even adding an optional response field requires a new schema version and a compatibility path for existing clients. The OpenAPI info version tracks the wire contract independently of the package version. A breaking change requires a new major schema, endpoint or model identifier, plus overlap and replay tests for existing consumers.
 
 | HTTP | Meaning |
 | --- | --- |

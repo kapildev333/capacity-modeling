@@ -33,6 +33,7 @@ def test_synthetic_does_not_clear_pilot_gates():
 
 
 def test_exact_error_boundary(tmp_path: Path, pilot: dict[str, Any]):
+    pilot["planned_peak_rps"] = 90
     for row in pilot["cases"]:
         row.update(
             predicted_ceiling_rps=110,
@@ -59,6 +60,7 @@ def test_independent_modes_and_shadow_required(tmp_path: Path, pilot: dict[str, 
         "independent_and_frozen",
         "all_zones_rehearsed",
         "feasible_cases_in_both_modes",
+        "planned_peak_met_in_both_modes",
         "two_representative_cycles",
         "no_shadow_slo_misses",
     }
@@ -109,6 +111,7 @@ def test_repeated_attestation_is_rejected(tmp_path: Path):
 def test_zone_loss_misses_cannot_hide_in_pooled_metrics(
     tmp_path: Path, pilot: dict[str, Any]
 ):
+    pilot["planned_peak_rps"] = 90
     for i, case in enumerate(pilot["cases"]):
         case.update(
             mode="normal" if i < 6 else "zone_loss",
@@ -119,12 +122,15 @@ def test_zone_loss_misses_cannot_hide_in_pooled_metrics(
     report = run(tmp_path, pilot)
     assert report["median_absolute_percentage_error"] == 0
     assert report["median_absolute_percentage_error_by_mode"]["zone_loss"] == 50
-    assert report["blockers"] == ["median_error_at_most_10_percent"]
+    assert report["blockers"] == [
+        "worst_overprediction_at_most_20_percent",
+        "median_error_at_most_10_percent",
+    ]
 
 
 def test_insufficient_feasible_cases(tmp_path: Path, pilot: dict[str, Any]):
     for i, case in enumerate(pilot["cases"]):
-        case["predicted_feasible"] = i in (0, 5)
+        case["predicted_feasible"] = i in (0, 9)
     report = run(tmp_path, pilot)
     assert report["feasible_count_by_mode"] == {"normal": 1, "zone_loss": 1}
     assert report["blockers"] == ["feasible_cases_in_both_modes"]
@@ -137,3 +143,37 @@ def test_small_error_cannot_override_missed_peak(tmp_path: Path, pilot: dict[str
     report = run(tmp_path, pilot)
     assert report["checks"]["median_error_at_most_10_percent"]
     assert report["blockers"] == ["no_false_safe_cases"]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_insufficient_peak_evidence(
+    tmp_path: Path, pilot: dict[str, Any], missing: bool
+):
+    if missing:
+        del pilot["planned_peak_rps"]
+    else:
+        for case in pilot["cases"]:
+            case["target_rps"] = 1
+    report = run(tmp_path, pilot)
+    assert report["blockers"] == ["planned_peak_met_in_both_modes"]
+
+
+def test_peak_coverage_requires_valid_feasible_runs(
+    tmp_path: Path, pilot: dict[str, Any]
+):
+    pilot["cases"][-1]["dropped_iterations"] = 1
+    pilot["cases"][-2]["predicted_feasible"] = False
+    report = run(tmp_path, pilot)
+    assert report["peak_runs_by_mode"]["zone_loss"] == []
+    assert not report["checks"]["planned_peak_met_in_both_modes"]
+
+
+def test_worst_overprediction_boundary(tmp_path: Path, pilot: dict[str, Any]):
+    case = pilot["cases"][0]
+    case.update(predicted_ceiling_rps=2400, measured_ceiling_rps=2000)
+    assert run(tmp_path, pilot)["pass"]
+    for value in (2400.01, 100000):
+        case["predicted_ceiling_rps"] = value
+        assert run(tmp_path, pilot)["blockers"] == [
+            "worst_overprediction_at_most_20_percent"
+        ]

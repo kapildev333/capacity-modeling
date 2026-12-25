@@ -51,6 +51,7 @@ class Pilot(_Record):
     frozen_before_testing: bool
     independent_holdouts: bool
     all_zones_rehearsed: bool
+    planned_peak_rps: Rate | None = None
     p95_limit_ms: Rate
     error_fraction_limit: float = Field(gt=0, le=1)
     cases: list[Case] = Field(min_length=1, max_length=10000)
@@ -115,6 +116,22 @@ def validate(path: str | Path) -> dict[str, Any]:
         for mode in modes
         if any(c.mode == mode for c in cases)
     }
+    # An operator's declaration of representative shadow traffic alone cannot
+    # substitute for testing the actual peak in each layout.
+    peak = pilot.planned_peak_rps
+    rejected = set(invalid) | set(unsafe)
+    peak_runs = {
+        mode: [
+            c.run_id
+            for c in cases
+            if c.mode == mode
+            and c.predicted_feasible
+            and c.run_id not in rejected
+            and peak is not None
+            and c.target_rps >= peak
+        ]
+        for mode in modes
+    }
     current = _compare(pilot.shadow, "current")
     proposed = _compare(pilot.shadow, "proposed")
     checks = {
@@ -123,6 +140,8 @@ def validate(path: str | Path) -> dict[str, Any]:
         and pilot.independent_holdouts,
         "valid_load": not invalid,
         "feasible_cases_in_both_modes": min(counts.values()) >= 3,
+        "planned_peak_met_in_both_modes": all(peak_runs.values()),
+        "worst_overprediction_at_most_20_percent": errors[worst] <= Fraction(1, 5),
         "all_zones_rehearsed": pilot.all_zones_rehearsed,
         "median_error_at_most_10_percent": med <= Fraction(1, 10)
         and all(error <= Fraction(1, 10) for error in mode_errors.values()),
@@ -138,6 +157,8 @@ def validate(path: str | Path) -> dict[str, Any]:
         "source": pilot.source,
         "profile": pilot.profile,
         "cases": len(cases),
+        "planned_peak_rps": peak,
+        "peak_runs_by_mode": peak_runs,
         "feasible_count_by_mode": counts,
         "median_absolute_percentage_error_by_mode": {
             mode: float(error * 100) for mode, error in mode_errors.items()

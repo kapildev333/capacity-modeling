@@ -78,12 +78,13 @@ def create_app(token: str | None = None) -> FastAPI:
     if (
         not token
         or len(token) < 32
+        or len(set(token)) < 8
         or not token.isascii()
         or not token.isprintable()
         or " " in token
     ):
         raise RuntimeError(
-            "Set CAPACITY_API_KEY to at least 32 printable ASCII characters without spaces"
+            "Set CAPACITY_API_KEY to at least 32 printable ASCII characters without spaces and 8 distinct characters"
         )
     # OpenAPI describes the v1 wire contract, independent of the package release.
     app = FastAPI(
