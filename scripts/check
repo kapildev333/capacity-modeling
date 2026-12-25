@@ -1,0 +1,38 @@
+#!/bin/sh
+# From a checkout with uv and Python 3.12. All gates run locally.
+set -eu
+cd "$(dirname "$0")/.."
+uv sync --locked --extra api
+export PATH="$PWD/.venv/bin:$PATH"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+ruff check .
+ruff format --check .
+mypy src examples tests labs scripts/smoke_prometheus.py
+pytest -q --cov=capacity --cov-report=term-missing --cov-fail-under=85
+uv export --locked --extra api --no-dev --no-emit-project --no-header > "$tmp/runtime.txt"
+diff -u requirements-api.txt "$tmp/runtime.txt"
+uv build --out-dir "$tmp/dist"
+uv venv --python .venv/bin/python "$tmp/user"
+uv pip install --python "$tmp/user/bin/python" "$tmp/dist/"*.whl
+"$tmp/user/bin/capacity" plan examples/http.json > "$tmp/cli.json"
+"$tmp/user/bin/python" examples/client.py > "$tmp/python.json"
+python - "$tmp" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+cli = json.loads((root / 'cli.json').read_text())
+assert cli == json.loads((root / 'python.json').read_text())
+assert cli['total_units'] == 24
+PY
+python - <<'PY'
+import nbformat
+from nbclient import NotebookClient
+from traitlets.config import Config
+settings = Config()
+settings.KernelManager.transport = "ipc"
+book = nbformat.read("labs/capacity.ipynb", as_version=4)
+nbformat.validate(book)
+NotebookClient(book, config=settings, kernel_name="python3", timeout=60).execute()
+print("Notebook, isolated wheel and CLI checks passed")
+PY

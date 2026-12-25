@@ -1,0 +1,37 @@
+#!/bin/sh
+# Local Docker and Node 22.6+ are required. Only binds loopback.
+set -eu
+cd "$(dirname "$0")/.."
+export PATH="$PWD/.venv/bin:$PATH"
+tmp="$(mktemp -d)"
+id=""
+cleanup() {
+    if [ -n "$id" ]; then docker rm -f "$id" >/dev/null; fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+image="$(docker build -q .)"
+CAPACITY_API_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+export CAPACITY_API_KEY
+id="$(docker run -d --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --memory=256m --cpus=1 -e CAPACITY_API_KEY -p 127.0.0.1::8000 "$image")"
+export CAPACITY_URL="http://$(docker port "$id" 8000/tcp)"
+for i in $(seq 1 40); do
+    if curl -fs "$CAPACITY_URL/healthz" >/dev/null; then break; fi
+    sleep 0.5
+done
+curl -fsS "$CAPACITY_URL/healthz"
+curl -fsS "$CAPACITY_URL/openapi.json" > "$tmp/openapi.json"
+test "$(curl -so /dev/null -w '%{http_code}' -X POST "$CAPACITY_URL/v1/plans")" = 401
+for kind in http worker; do
+    node --experimental-strip-types examples/client.ts "examples/$kind.json" > "$tmp/client.json"
+    capacity plan "examples/$kind.json" > "$tmp/cli.json"
+    python - "$tmp" <<'PY'
+import sys, json
+from pathlib import Path
+d = Path(sys.argv[1])
+assert json.loads((d / 'client.json').read_text()) == json.loads((d / 'cli.json').read_text())
+assert '/v1/plans' in json.loads((d / 'openapi.json').read_text())['paths']
+PY
+done
+echo " Container, auth and TypeScript parity passed for $image"

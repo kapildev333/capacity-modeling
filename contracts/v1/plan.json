@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "Constraint": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "title": "Required",
+          "type": "number"
+        },
+        "available": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Available"
+        },
+        "state": {
+          "enum": [
+            "pass",
+            "fail",
+            "unknown"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "required",
+        "available",
+        "state"
+      ],
+      "title": "Constraint",
+      "type": "object"
+    },
+    "HttpDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_rps": {
+          "title": "Effective Rps",
+          "type": "number"
+        },
+        "usable_rps_per_pod": {
+          "title": "Usable Rps Per Pod",
+          "type": "number"
+        },
+        "pods_per_zone": {
+          "title": "Pods Per Zone",
+          "type": "integer"
+        },
+        "surviving_pods": {
+          "title": "Surviving Pods",
+          "type": "integer"
+        },
+        "surviving_capacity_rps": {
+          "title": "Surviving Capacity Rps",
+          "type": "number"
+        },
+        "db_required_qps": {
+          "title": "Db Required Qps",
+          "type": "number"
+        }
+      },
+      "required": [
+        "effective_rps",
+        "usable_rps_per_pod",
+        "pods_per_zone",
+        "surviving_pods",
+        "surviving_capacity_rps",
+        "db_required_qps"
+      ],
+      "title": "HttpDetails",
+      "type": "object"
+    },
+    "WorkerDetails": {
+      "additionalProperties": false,
+      "properties": {
+        "required_jobs_s": {
+          "title": "Required Jobs S",
+          "type": "number"
+        },
+        "capacity_jobs_s": {
+          "title": "Capacity Jobs S",
+          "type": "number"
+        },
+        "drain_seconds": {
+          "title": "Drain Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "required_jobs_s",
+        "capacity_jobs_s",
+        "drain_seconds"
+      ],
+      "title": "WorkerDetails",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "http.v1",
+        "worker.v1"
+      ],
+      "title": "Model",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "illustrative",
+        "unverified",
+        "infeasible",
+        "feasible"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "total_units": {
+      "title": "Total Units",
+      "type": "integer"
+    },
+    "unit": {
+      "enum": [
+        "pod",
+        "worker"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "details": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HttpDetails"
+        },
+        {
+          "$ref": "#/$defs/WorkerDetails"
+        }
+      ],
+      "title": "Details"
+    },
+    "evidence": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Evidence"
+    },
+    "evaluated_on": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Evaluated On"
+    },
+    "constraints": {
+      "items": {
+        "$ref": "#/$defs/Constraint"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "trace": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Trace",
+      "type": "array"
+    },
+    "cost_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cost Usd"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "model",
+    "status",
+    "total_units",
+    "unit",
+    "details",
+    "evidence",
+    "evaluated_on",
+    "constraints",
+    "trace",
+    "cost_usd",
+    "warnings"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

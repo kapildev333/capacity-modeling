@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage*
+dist/
+build/
+.DS_Store
+.env*
+.ipynb_checkpoints/
+node_modules/
+capacity-plan.zip

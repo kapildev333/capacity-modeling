@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "service-capacity-kit"
+version = "0.1.0"
+description = "Explainable, offline-first capacity planning for HTTP services and workers"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.11,<3",
+  "httpx>=0.28,<0.29",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.119,<1", "uvicorn>=0.35,<1"]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.12",
+  "mypy>=1.17",
+  "pytest>=8,<10",
+  "pytest-cov>=6",
+  "nbclient>=0.10",
+  "ipykernel>=6.29",
+  "jsonschema>=4.23",
+  "types-jsonschema",
+  "pip-audit>=2.9",
+  "httpx2>=2.18.2",
+]
+
+[project.scripts]
+capacity = "capacity.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/capacity"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/capacity", "pyproject.toml", "README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true

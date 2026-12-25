@@ -1,0 +1,6 @@
+*
+!requirements-api.txt
+!src/
+!src/capacity/
+!src/capacity/*.py
+**/__pycache__/

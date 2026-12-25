@@ -1,0 +1,9 @@
+{
+  "schema": "1.0",
+  "model": "worker.v1",
+  "arrival_jobs_s": 60,
+  "backlog_jobs": 6000,
+  "drain_seconds": 300,
+  "usable_jobs_s_per_worker": 10,
+  "evidence": "synthetic-lab-01"
+}

@@ -1,0 +1,377 @@
+{
+  "$defs": {
+    "HttpScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "1.0",
+          "title": "Schema",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "measurement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Measurement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_hour_usd": {
+          "anyOf": [
+            {
+              "maximum": 1000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Hour Usd"
+        },
+        "hours": {
+          "default": 730,
+          "exclusiveMinimum": 0,
+          "maximum": 8784,
+          "title": "Hours",
+          "type": "number"
+        },
+        "model": {
+          "const": "http.v1",
+          "title": "Model",
+          "type": "string"
+        },
+        "peak_rps": {
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Peak Rps",
+          "type": "number"
+        },
+        "tested_rps_per_pod": {
+          "maximum": 1000000000.0,
+          "minimum": 0.01,
+          "title": "Tested Rps Per Pod",
+          "type": "number"
+        },
+        "usable_fraction": {
+          "maximum": 1,
+          "minimum": 0.01,
+          "title": "Usable Fraction",
+          "type": "number"
+        },
+        "zones": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Zones",
+          "type": "integer"
+        },
+        "zones_lost": {
+          "maximum": 31,
+          "minimum": 0,
+          "title": "Zones Lost",
+          "type": "integer"
+        },
+        "retry_multiplier": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Retry Multiplier",
+          "type": "number"
+        },
+        "skew_multiplier": {
+          "default": 1,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Skew Multiplier",
+          "type": "number"
+        },
+        "db_budget_qps": {
+          "anyOf": [
+            {
+              "maximum": 1000000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Db Budget Qps"
+        },
+        "queries_per_request": {
+          "default": 1,
+          "maximum": 1000000.0,
+          "minimum": 0,
+          "title": "Queries Per Request",
+          "type": "number"
+        },
+        "pod_slots_per_zone": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pod Slots Per Zone"
+        }
+      },
+      "required": [
+        "schema",
+        "model",
+        "peak_rps",
+        "tested_rps_per_pod",
+        "usable_fraction",
+        "zones",
+        "zones_lost"
+      ],
+      "title": "HttpScenario",
+      "type": "object"
+    },
+    "Measurement": {
+      "additionalProperties": false,
+      "description": "Operator-attested range of a successful workload and failure test.",
+      "properties": {
+        "model": {
+          "enum": [
+            "http.v1",
+            "worker.v1"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "profile": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "measured_on": {
+          "format": "date",
+          "title": "Measured On",
+          "type": "string"
+        },
+        "expires_on": {
+          "format": "date",
+          "title": "Expires On",
+          "type": "string"
+        },
+        "max_rate_per_unit": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000.0,
+          "title": "Max Rate Per Unit",
+          "type": "number"
+        },
+        "max_total_units": {
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "Max Total Units",
+          "type": "integer"
+        },
+        "zones_tested": {
+          "anyOf": [
+            {
+              "maximum": 32,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Zones Tested"
+        },
+        "zones_lost_tested": {
+          "default": 0,
+          "maximum": 31,
+          "minimum": 0,
+          "title": "Zones Lost Tested",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "profile",
+        "measured_on",
+        "expires_on",
+        "max_rate_per_unit",
+        "max_total_units"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    },
+    "WorkerScenario": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "1.0",
+          "title": "Schema",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "measurement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Measurement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_hour_usd": {
+          "anyOf": [
+            {
+              "maximum": 1000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Hour Usd"
+        },
+        "hours": {
+          "default": 730,
+          "exclusiveMinimum": 0,
+          "maximum": 8784,
+          "title": "Hours",
+          "type": "number"
+        },
+        "model": {
+          "const": "worker.v1",
+          "title": "Model",
+          "type": "string"
+        },
+        "arrival_jobs_s": {
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Arrival Jobs S",
+          "type": "number"
+        },
+        "backlog_jobs": {
+          "maximum": 1000000000,
+          "minimum": 0,
+          "title": "Backlog Jobs",
+          "type": "integer"
+        },
+        "drain_seconds": {
+          "maximum": 1000000000.0,
+          "minimum": 0.001,
+          "title": "Drain Seconds",
+          "type": "number"
+        },
+        "usable_jobs_s_per_worker": {
+          "maximum": 1000000000.0,
+          "minimum": 0.001,
+          "title": "Usable Jobs S Per Worker",
+          "type": "number"
+        },
+        "worker_slots": {
+          "anyOf": [
+            {
+              "maximum": 1000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worker Slots"
+        }
+      },
+      "required": [
+        "schema",
+        "model",
+        "arrival_jobs_s",
+        "backlog_jobs",
+        "drain_seconds",
+        "usable_jobs_s_per_worker"
+      ],
+      "title": "WorkerScenario",
+      "type": "object"
+    }
+  },
+  "description": "Flat, versioned request. Register new model tags here and in plan().",
+  "discriminator": {
+    "mapping": {
+      "http.v1": "#/$defs/HttpScenario",
+      "worker.v1": "#/$defs/WorkerScenario"
+    },
+    "propertyName": "model"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HttpScenario"
+    },
+    {
+      "$ref": "#/$defs/WorkerScenario"
+    }
+  ],
+  "title": "Scenario"
+}

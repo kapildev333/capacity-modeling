@@ -1,0 +1,171 @@
+{
+  "source": "synthetic",
+  "profile": "demo-v1",
+  "frozen_before_testing": true,
+  "independent_holdouts": true,
+  "all_zones_rehearsed": true,
+  "p95_limit_ms": 200,
+  "error_fraction_limit": 0.005,
+  "cases": [
+    {
+      "run_id": "run-01",
+      "mode": "normal",
+      "predicted_ceiling_rps": 2000,
+      "measured_ceiling_rps": 1910,
+      "target_rps": 1600,
+      "predicted_feasible": true,
+      "worst_p95_ms": 185,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-02",
+      "mode": "normal",
+      "predicted_ceiling_rps": 2100,
+      "measured_ceiling_rps": 2200,
+      "target_rps": 1680,
+      "predicted_feasible": true,
+      "worst_p95_ms": 184,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-03",
+      "mode": "normal",
+      "predicted_ceiling_rps": 2200,
+      "measured_ceiling_rps": 2220,
+      "target_rps": 1760,
+      "predicted_feasible": true,
+      "worst_p95_ms": 183,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-04",
+      "mode": "normal",
+      "predicted_ceiling_rps": 2300,
+      "measured_ceiling_rps": 2180,
+      "target_rps": 1840,
+      "predicted_feasible": true,
+      "worst_p95_ms": 182,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-05",
+      "mode": "normal",
+      "predicted_ceiling_rps": 2400,
+      "measured_ceiling_rps": 2310,
+      "target_rps": 1920,
+      "predicted_feasible": true,
+      "worst_p95_ms": 181,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-06",
+      "mode": "zone_loss",
+      "predicted_ceiling_rps": 1200,
+      "measured_ceiling_rps": 1170,
+      "target_rps": 960,
+      "predicted_feasible": true,
+      "worst_p95_ms": 180,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-07",
+      "mode": "zone_loss",
+      "predicted_ceiling_rps": 1300,
+      "measured_ceiling_rps": 1210,
+      "target_rps": 1040,
+      "predicted_feasible": true,
+      "worst_p95_ms": 179,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-08",
+      "mode": "zone_loss",
+      "predicted_ceiling_rps": 1400,
+      "measured_ceiling_rps": 1500,
+      "target_rps": 1120,
+      "predicted_feasible": true,
+      "worst_p95_ms": 178,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-09",
+      "mode": "zone_loss",
+      "predicted_ceiling_rps": 1500,
+      "measured_ceiling_rps": 1570,
+      "target_rps": 1200,
+      "predicted_feasible": true,
+      "worst_p95_ms": 177,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    },
+    {
+      "run_id": "run-10",
+      "mode": "zone_loss",
+      "predicted_ceiling_rps": 1600,
+      "measured_ceiling_rps": 1510,
+      "target_rps": 1280,
+      "predicted_feasible": true,
+      "worst_p95_ms": 176,
+      "worst_error_fraction": 0.002,
+      "five_minute_windows": 3,
+      "dropped_iterations": 0,
+      "generator_saturated": false
+    }
+  ],
+  "shadow": [
+    {
+      "cycle_id": "peak-1",
+      "target_range_observed": true,
+      "current": {
+        "cost_usd": 88,
+        "slo_misses": 0,
+        "false_alarms": 1
+      },
+      "proposed": {
+        "cost_usd": 81,
+        "slo_misses": 0,
+        "false_alarms": 0
+      }
+    },
+    {
+      "cycle_id": "peak-2",
+      "target_range_observed": true,
+      "current": {
+        "cost_usd": 89,
+        "slo_misses": 0,
+        "false_alarms": 1
+      },
+      "proposed": {
+        "cost_usd": 82,
+        "slo_misses": 0,
+        "false_alarms": 0
+      }
+    }
+  ]
+}

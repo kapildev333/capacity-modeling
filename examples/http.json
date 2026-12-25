@@ -1,0 +1,12 @@
+{
+  "schema": "1.0",
+  "model": "http.v1",
+  "peak_rps": 1200,
+  "tested_rps_per_pod": 100,
+  "usable_fraction": 0.8,
+  "zones": 3,
+  "zones_lost": 1,
+  "db_budget_qps": 1600,
+  "queries_per_request": 1,
+  "evidence": "synthetic-lab-01"
+}

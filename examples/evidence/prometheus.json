@@ -1,0 +1,72 @@
+{
+  "requests": {
+    "status": "success",
+    "data": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "code": "200"
+          },
+          "value": [
+            1767225600,
+            "1197"
+          ]
+        },
+        {
+          "metric": {
+            "code": "500"
+          },
+          "value": [
+            1767225600,
+            "3"
+          ]
+        }
+      ]
+    }
+  },
+  "buckets": {
+    "status": "success",
+    "data": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "le": "0.05"
+          },
+          "value": [
+            1767225600,
+            "600"
+          ]
+        },
+        {
+          "metric": {
+            "le": "0.1"
+          },
+          "value": [
+            1767225600,
+            "1080"
+          ]
+        },
+        {
+          "metric": {
+            "le": "0.2"
+          },
+          "value": [
+            1767225600,
+            "1200"
+          ]
+        },
+        {
+          "metric": {
+            "le": "+Inf"
+          },
+          "value": [
+            1767225600,
+            "1200"
+          ]
+        }
+      ]
+    }
+  }
+}
