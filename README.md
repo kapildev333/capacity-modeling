@@ -2,7 +2,11 @@
 
 **Capacity modeling means estimating how many resources a service needs to handle the work you expect while staying fast and reliable.** You measure what one copy of the service can do, estimate the busiest period, then ask what happens if something fails.
 
-[Run the example](#first-ten-minutes) · [Integrate with your project](docs/integration.md) · [Dashboard and experiments](docs/platform.md) · [How the planner works](#how-the-planner-works) · [Research lab](#research-lab)
+[Run the example](#first-ten-minutes) · [Integrate with your project](#use-it-in-a-project) · [How the planner works](#how-the-planner-works) · [Research lab](#research-lab) · [Editable diagrams](#editable-excalidraw-diagrams)
+
+Run the planner locally with Python, the command line or Docker. If multiple applications need the same service, use the authenticated HTTP API. Each path accepts a single workload or a batch and returns estimates you can inspect before changing infrastructure.
+
+![Python, the CLI or Docker, and the authenticated HTTP API all use the same engine to validate inputs, size pods or workers and check limits. The result is one plan or an ordered batch report.](diagrams/architecture.png)
 
 ## What if checkout traffic doubles?
 
@@ -42,9 +46,7 @@ A **scenario** is a set of assumptions you want to test. Give the planner a traf
 
 **Read the status alongside the count.** The original example is `illustrative` because its numbers are synthetic. It also warns that we haven't checked whether each zone has space for eight pods. [Learn how to interpret every status](docs/models.md#decisions-in-order-of-priority).
 
-**[Private development build 0.9.0.dev0](docs/release.md).** The planner is read-only and runs offline unless you request a Prometheus query. It never deploys or scales anything. Start with the stateless HTTP model through Python or the command line. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
-
-**Editable Excalidraw diagrams** · [Sale peak](diagrams/sale-peak.excalidraw) · [Zone loss](diagrams/zone-loss.excalidraw) · [Database limit](diagrams/database-limit.excalidraw) · [Planner flow](diagrams/planner-flow.excalidraw)
+**[Private development build 0.9.0.dev0](docs/release.md).** The sizing engine runs offline and never deploys or scales anything. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
 
 ## First ten minutes
 
@@ -99,7 +101,15 @@ capacity doctor
 capacity batch capacity-kit/project.json
 ```
 
-The example plans a checkout service and a mail queue together. It reports **24 pods and 8 workers**. Each workload keeps its own warnings and constraints. [See the batch format](docs/batch.md) before combining workloads that share a database or cluster.
+### Why does the batch report two totals?
+
+The [project example](examples/project.json) pairs checkout with a mail queue. Checkout needs **24 pods** to survive a zone failure. Mail receives 60 jobs per second and has five minutes to clear 6,000 waiting jobs. That adds 20 jobs per second. At 10 jobs per second per worker, the queue needs **8 workers**.
+
+![The batch sizes checkout at three zones of eight pods each. Six workers cover incoming mail and two more clear the backlog. Both results are illustrative.](diagrams/batch.png)
+
+Each workload keeps its own status, warnings and limits. A [batch](docs/batch.md) checks workloads independently. If checkout and mail share a database, check their combined query rate against its budget separately.
+
+### Choose an integration
 
 | Choose your integration | Start here |
 | --- | --- |
@@ -126,7 +136,10 @@ print(*result.warnings, sep="\n")
 - **Python and CLI** · See [the model definitions](docs/models.md) for units, rounding, scope, costs, status precedence and dated replay. Pipe JSON to `capacity plan -` or emit contracts with `capacity schema scenario` and `capacity schema plan`.
 - **HTTP and TypeScript** · Follow the [integration guide](docs/operations.md) to start a local server, fetch OpenAPI and test [the Node client](examples/client.ts). The CLI and API return the same plan format.
 - **Learning** · Open the [notebook](labs/capacity.ipynb), follow the [load lab](docs/learning.md), then review the [interactive proposal](proposal.html) offline or read the [original PDF](output/pdf/capacity-modeling.pdf). The proposal is a design record. Its calculator covers the introductory HTTP example only.
-- **Forecasting and evidence** · Use the [evidence guide](docs/evidence.md) for weekly forecasts, backtesting, classic Prometheus histograms and held-out pilot reports. Keep production inputs out of git.
+
+## Check a plan before a pilot
+
+A plan answers whether the supplied assumptions fit. A separate [pilot report](docs/evidence.md#check-a-pilot) checks predictions against measurements kept out of model tuning. Try the sample forecast, telemetry snapshot and pilot report from the repository root. Keep production inputs out of git.
 
 ```sh
 capacity forecast examples/evidence/peaks.csv --launch-factor 1.25
@@ -134,11 +147,23 @@ capacity telemetry --snapshot examples/evidence/prometheus.json
 capacity validate examples/evidence/pilot.json
 ```
 
-The last command **intentionally exits 3**. The sample satisfies the numerical checks but uses synthetic data. A plan status describes the assumptions in one scenario. A pilot report evaluates independent measurements across scenarios. Neither authorizes deployment.
+The last command **intentionally exits 3**. The [sample report](examples/evidence/pilot.json) passes the numerical checks, but all ten runs use synthetic data. The report flags `synthetic_data` as the blocker.
+
+![Five normal runs and five zone-loss runs give a median absolute percentage error of 4.63% and a worst overestimate of 7.44%. Both meet the thresholds, but synthetic data blocks the pilot.](diagrams/validation.png)
+
+For a real pilot, record predictions before testing, collect independent measurements under normal operation and zone loss, then rerun validation. Review the raw runs with the service owner before making a deployment decision.
+
+## Editable Excalidraw diagrams
+
+Open any of these source files in Excalidraw to adapt the figures to your project.
+
+- **System** · [Architecture](diagrams/architecture.excalidraw) · [From scenario to plan](diagrams/planner-flow.excalidraw)
+- **Checkout** · [Sale peak](diagrams/sale-peak.excalidraw) · [Zone loss](diagrams/zone-loss.excalidraw) · [Database limit](diagrams/database-limit.excalidraw)
+- **Project** · [Batch calculation](diagrams/batch.excalidraw) · [Pilot validation](diagrams/validation.excalidraw)
 
 ## Design and verification
 
-The pure sizing functions live in [core.py](src/capacity/core.py). CLI and HTTP adapters call the same function. Collection and forecasting stay outside the solver. See the editable [architecture](diagrams/architecture.excalidraw), [zone loss](diagrams/zone-loss.excalidraw) and [validation](diagrams/validation.excalidraw) diagrams and the [comparison with Netflix's planner](docs/comparison.md).
+The pure sizing functions live in [core.py](src/capacity/core.py). CLI and HTTP adapters call the same function. Collection and forecasting stay outside the solver. See the [comparison with Netflix's planner](docs/comparison.md).
 
 ```sh
 scripts/check
