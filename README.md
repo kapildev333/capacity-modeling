@@ -4,7 +4,7 @@
 
 [Run the example](#first-ten-minutes) · [Integrate with your project](#use-it-in-a-project) · [How the planner works](#how-the-planner-works) · [Research lab](#research-lab) · [Editable diagrams](#editable-excalidraw-diagrams)
 
-Run the planner locally with Python, the command line or Docker. If multiple applications need the same service, use the authenticated HTTP API. Each path accepts a single workload or a batch and returns estimates you can inspect before changing infrastructure.
+Run the planner locally with Python or the command line. The Docker image starts the API by default. Use the [Docker command for JSON input and output](docs/integration.md#use-as-a-process-in-any-language) to run a calculation offline. If multiple applications need the same service, use the authenticated HTTP API. Each path accepts a single workload or a batch.
 
 ![Python, the CLI or Docker, and the authenticated HTTP API all use the same engine to validate inputs, size pods or workers and check limits. The result is one plan or an ordered batch report.](diagrams/architecture.png)
 
@@ -46,7 +46,7 @@ A **scenario** is a set of assumptions you want to test. Give the planner a traf
 
 **Read the status alongside the count.** The original example is `illustrative` because its numbers are synthetic. It also warns that we haven't checked whether each zone has space for eight pods. [Learn how to interpret every status](docs/models.md#decisions-in-order-of-priority).
 
-**[Private development build 0.9.0.dev0](docs/release.md).** The sizing engine runs offline and never deploys or scales anything. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
+**[Private development build 0.9.0.dev0](docs/release.md).** The sizing engine runs offline and never deploys or scales anything. The optional `capacity telemetry --endpoint` command queries Prometheus over the network. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
 
 ## First ten minutes
 
@@ -147,11 +147,13 @@ capacity telemetry --snapshot examples/evidence/prometheus.json
 capacity validate examples/evidence/pilot.json
 ```
 
-The last command **intentionally exits 3**. The [sample report](examples/evidence/pilot.json) passes the numerical checks, but all ten runs use synthetic data. The report flags `synthetic_data` as the blocker.
+The last command **intentionally exits 3**. The [sample report](examples/evidence/pilot.json) passes all 11 checks listed under `checks`, but all ten runs use synthetic data. The report flags `synthetic_data` as the blocker.
+
+The diagram highlights two checks. The 10% error limit applies to the overall median (4.63%) and to each operating mode separately (4.55% in normal operation and 5.96% after zone loss).
 
 ![Five normal runs and five zone-loss runs give a median absolute percentage error of 4.63% and a worst overestimate of 7.44%. Both meet the thresholds, but synthetic data blocks the pilot.](diagrams/validation.png)
 
-For a real pilot, record predictions before testing, collect independent measurements under normal operation and zone loss, then rerun validation. Review the raw runs with the service owner before making a deployment decision.
+For a real pilot, record predictions before testing, collect independent measurements under normal operation and zone loss, then rerun validation. Review the raw runs with the service owner. **Neither a plan status nor a passing pilot report authorizes deployment.**
 
 ## Editable Excalidraw diagrams
 

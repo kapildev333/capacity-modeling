@@ -178,7 +178,12 @@
       "version": 2,
       "versionNonce": 20155953,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "fslDpwj8gDrZV1SMJ4J-c"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -288,7 +293,12 @@
       "version": 2,
       "versionNonce": 557966719,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "eUZ1xr5HIy3Pq-699NnXm"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -409,8 +419,16 @@
         ]
       ],
       "lastCommittedPoint": null,
-      "startBinding": null,
-      "endBinding": null,
+      "startBinding": {
+        "elementId": "xFWrnM9a6WgriCIiUwsVr",
+        "focus": 0.013888888888888855,
+        "gap": 17.5
+      },
+      "endBinding": {
+        "elementId": "DK_6hq8LqokUlP07REvFf",
+        "focus": -0.8550724637681159,
+        "gap": 25.903493826904246
+      },
       "startArrowhead": null,
       "endArrowhead": "arrow",
       "elbowed": false
@@ -453,8 +471,16 @@
         ]
       ],
       "lastCommittedPoint": null,
-      "startBinding": null,
-      "endBinding": null,
+      "startBinding": {
+        "elementId": "_h250rbXVnoAi3tGVJAl_",
+        "focus": 0.02068965517241374,
+        "gap": 17.5
+      },
+      "endBinding": {
+        "elementId": "OJtyzBNEROJmgkKScM3j_",
+        "focus": -0.6666666666666661,
+        "gap": 23.61159893965761
+      },
       "startArrowhead": null,
       "endArrowhead": "arrow",
       "elbowed": false
@@ -486,7 +512,12 @@
       "version": 2,
       "versionNonce": 1840672177,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "fslDpwj8gDrZV1SMJ4J-c"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -1062,7 +1093,12 @@
       "version": 2,
       "versionNonce": 278539921,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "TcozL-0xVwuDBu05iQ9xs"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -1428,7 +1464,12 @@
       "version": 2,
       "versionNonce": 994590623,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "eUZ1xr5HIy3Pq-699NnXm"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -1925,7 +1966,12 @@
       "version": 2,
       "versionNonce": 1392040063,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "cyvij2v9T2Ikq86Qqn5MH"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
@@ -2046,8 +2092,16 @@
         ]
       ],
       "lastCommittedPoint": null,
-      "startBinding": null,
-      "endBinding": null,
+      "startBinding": {
+        "elementId": "YE29vbJwV9DjdS2YsEUfa",
+        "focus": 0.8550724637681159,
+        "gap": 26.875571165284885
+      },
+      "endBinding": {
+        "elementId": "X_zZVCgSjHX7uPEwS80JS",
+        "focus": 0.5602409638554215,
+        "gap": 19.5
+      },
       "startArrowhead": null,
       "endArrowhead": "arrow",
       "elbowed": false
@@ -2090,8 +2144,16 @@
         ]
       ],
       "lastCommittedPoint": null,
-      "startBinding": null,
-      "endBinding": null,
+      "startBinding": {
+        "elementId": "yrjPM4maSO9l-f0DnJV75",
+        "focus": 0.6666666666666677,
+        "gap": 24.608829224188337
+      },
+      "endBinding": {
+        "elementId": "X_zZVCgSjHX7uPEwS80JS",
+        "focus": -0.5722891566265058,
+        "gap": 19.5
+      },
       "startArrowhead": null,
       "endArrowhead": "arrow",
       "elbowed": false
@@ -2123,7 +2185,16 @@
       "version": 2,
       "versionNonce": 1657858737,
       "isDeleted": false,
-      "boundElements": null,
+      "boundElements": [
+        {
+          "type": "arrow",
+          "id": "TcozL-0xVwuDBu05iQ9xs"
+        },
+        {
+          "type": "arrow",
+          "id": "cyvij2v9T2Ikq86Qqn5MH"
+        }
+      ],
       "updated": 1798226828600,
       "link": null,
       "locked": false
