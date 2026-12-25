@@ -1,12 +1,50 @@
 # Capacity modeling for cloud services
 
-Estimate the fleet needed to serve a peak, lose an availability zone or clear a backlog by a deadline. Every result includes the calculation, constraints, evidence status and an optional cost estimate. The planner is read-only. It runs offline unless you explicitly request a Prometheus query.
+**Capacity modeling means estimating how many resources a service needs to handle the work you expect while staying fast and reliable.** You measure what one copy of the service can do, estimate the busiest period, then ask what happens if something fails.
 
-**Release 0.1.0 · Pilot candidate.** Local examples and experiments use synthetic workloads. A real fleet still needs calibration, failure testing and owner approval. No command deploys or scales anything.
+[Run the example](#first-ten-minutes) · [How the planner works](#how-the-planner-works) · [Use it in a project](#use-it-in-a-project) · [Research lab](#research-lab)
 
-![Three zones with eight pods each carry 1,200 requests per second before and after losing one zone](diagrams/zone-loss.png)
+## What if checkout traffic doubles?
 
-The primary planning path is the stateless HTTP model through Python or the CLI. It covers stable operation after rerouting. The worker model is experimental. Forecasts, Prometheus input and the HTTP server are optional integrations. All are tested locally. Qualification of one deployment does not validate another.
+Imagine an online store that normally receives 600 checkout requests per second. A sale could bring **1,200 requests per second**. How many copies of the checkout service should be running when the sale starts?
+
+Suppose the store runs 10 copies of the checkout service. We call each copy a **pod**. In a load test, one pod handles 100 requests per second within the store's response time and error targets. We leave 20% spare for surprises, so we plan for **80 requests per second per pod**.
+
+![Traffic rises from 600 to 1,200 requests per second. Ten pods cover 800, leaving a gap of 400 that five more pods can cover.](diagrams/sale-peak.png)
+
+Ten pods cover a normal day. For the sale, **1,200 ÷ 80 = 15 pods**. That answers the first question, assuming all 15 stay available.
+
+### Why does the planner say 24?
+
+The [checkout example](examples/http.json) adds a requirement. The store uses three **availability zones**, separate locations where the service runs. Checkout must still handle the sale if any one location goes offline.
+
+1. The two remaining zones split the traffic evenly. Each gets **600 requests per second**.
+2. Each needs **600 ÷ 80 = 7.5 pods**. Round up to **8** because a pod is a whole running copy.
+3. Any zone could fail, so start with **8 in each of 3 zones = 24 pods**. After a failure, 16 remain.
+
+![Before a failure, each of three zones serves 400 requests per second. After zone C fails, zones A and B each serve 600, or 75 per pod.](diagrams/zone-loss.png)
+
+The calculation assumes traffic has finished moving to the surviving zones. A failure test tells you what customers experience during the switch.
+
+### What if the database can't keep up?
+
+Each checkout request needs one database query. The example allows 1,600 queries per second. Try lowering `db_budget_qps` to **1,000** while keeping the same traffic.
+
+![The 16 surviving pods can serve 1,280 requests per second, but the database can handle only 1,000 of the 1,200 queries per second needed.](diagrams/database-limit.png)
+
+The planner still reports **24 pods**, but the status changes from `illustrative` to `infeasible`. The database falls short by 200 queries per second. Adding pods won't close that gap. You could reduce the queries each checkout needs or test a larger database.
+
+## How the planner works
+
+A **scenario** is a set of assumptions you want to test. Give the planner a traffic peak for a web service or a queue of jobs and a deadline for background workers. Python, the command line and the optional HTTP API all use the same [calculation](src/capacity/core.py).
+
+![A scenario supplies demand, measured rates and limits. The engine sizes pods or workers, checks constraints and evidence, then returns a count, status, calculation, warnings and optional cost.](diagrams/planner-flow.png)
+
+**Read the status alongside the count.** The original example is `illustrative` because its numbers are synthetic. It also warns that we haven't checked whether each zone has space for eight pods. [Learn how to interpret every status](docs/models.md#decisions-in-order-of-priority).
+
+**Release 0.1.0 · Pilot candidate.** The planner is read-only and runs offline unless you request a Prometheus query. It never deploys or scales anything. Start with the stateless HTTP model through Python or the command line. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
+
+**Editable Excalidraw diagrams** · [Sale peak](diagrams/sale-peak.excalidraw) · [Zone loss](diagrams/zone-loss.excalidraw) · [Database limit](diagrams/database-limit.excalidraw) · [Planner flow](diagrams/planner-flow.excalidraw)
 
 ## First ten minutes
 
@@ -24,9 +62,9 @@ For a small installation in an existing Python environment, use `python -m pip i
 
 | Try this | Expected result |
 | --- | --- |
-| Start with [http.json](examples/http.json) | 1,200 requests/s at 80 usable requests/s per pod needs 15 working pods. Any two of three zones must suffice, so deploy 8 per zone, 24 total. |
-| Set `db_budget_qps` to 1000 | The API still needs 24 pods, but the plan is infeasible. The database is short by 200 queries/s. |
-| Set `skew_multiplier` to 1.2 on the original example | A 60/40 split after zone loss increases the hottest zone's load. The plan rises to 9 per zone, 27 total. |
+| Start with [http.json](examples/http.json) | `illustrative` · 24 pods, 16 survive a zone loss. |
+| Set `db_budget_qps` to 1000 and rerun | `infeasible` · 24 pods, database short by 200 queries/s. |
+| Set `skew_multiplier` to 1.2 on the original example | A 60/40 split after zone loss sends 720 requests/s to the busier zone. The plan rises to 9 per zone, 27 total. |
 | Try [worker.json](examples/worker.json) | Eight workers handle 60 new jobs/s and clear 6,000 pending jobs in 300 seconds. |
 
 ## Research lab
