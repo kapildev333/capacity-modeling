@@ -24,7 +24,7 @@ The [checkout example](examples/http.json) adds a requirement. The store uses th
 
 ![Before a failure, each of three zones serves 400 requests per second. After zone C fails, zones A and B each serve 600, or 75 per pod.](diagrams/zone-loss.png)
 
-The calculation assumes traffic has finished moving to the surviving zones. A failure test tells you what customers experience during the switch.
+The calculation assumes traffic has finished moving to the surviving zones. It counts only pods already running when the failure starts. A failure test tells you what customers experience during the switch.
 
 ### What if the database can't keep up?
 
