@@ -117,3 +117,113 @@ def test_risk_reproducible_and_observed_baseline() -> None:
 def test_reject_invalid_experiments(name: str, patch: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         simulate({**fixture(name), **patch})
+
+
+@pytest.mark.parametrize(
+    ("rps", "app", "db", "deadline", "requests"),
+    [
+        (10, 0.1, 0.2, 0.3, 1000),
+        (700, 10, 20, 30, 360),
+    ],
+)
+def test_completed_at_exact_deadline_including_fractional_arrivals(
+    rps: int, app: float, db: float, deadline: float, requests: int
+) -> None:
+    q = {
+        **fixture("events"),
+        "arrival_rps": rps,
+        "app_ms": app,
+        "db_ms": db,
+        "timeout_ms": deadline,
+        "requests": requests,
+        "replicas": 50,
+        "db_slots": 50,
+    }
+    tied = simulate(q)
+    assert tied["timeouts"] == 0
+    assert tied["mean_response_ms"] == deadline
+    assert tied["p99_ms"] == deadline
+    # A real miss must never be hidden by an epsilon tolerance.
+    earlier = math.nextafter(deadline, 0.0)
+    late = simulate({**q, "timeout_ms": earlier})
+    assert late["timeouts"] == requests
+    assert late["p50_ms"] == late["p99_ms"] == earlier
+
+
+def test_constant_arrivals_have_known_latency_ranks_and_warmup() -> None:
+    # One arrival each millisecond, one completion every two milliseconds.
+    # Latencies rise by 1 ms each. Discard 2,3,4 ms, retain 5 to 105 ms.
+    q = {
+        **fixture("events"),
+        "requests": 101,
+        "warmup_requests": 3,
+        "replicas": 1,
+        "db_ms": 0,
+        "app_ms": 2,
+        "arrival_rps": 1000,
+    }
+    report = simulate(q)
+    assert report["requests"] == 101
+    assert report["timeouts"] == 0
+    assert report["mean_response_ms"] == 55
+    assert report["p50_ms"] == 55
+    assert report["p95_ms"] == 100
+    assert report["p99_ms"] == 104
+    assert report["offered_utilization"] == {"application": 2, "database": 0}
+    assert len(report["warnings"]) == 1
+    assert "application" in report["warnings"][0]
+
+
+def test_deadline_censors_elapsed_latency_not_absolute_time() -> None:
+    # Jobs finish at t=2 and t=4. Job 3 hits the deadline at t=5 before
+    # finishing, so each remaining arrival also receives only 3 ms.
+    q = {
+        **fixture("events"),
+        "requests": 5,
+        "replicas": 1,
+        "arrival_rps": 1000,
+        "app_ms": 2,
+        "db_ms": 0,
+        "timeout_ms": 3,
+    }
+    report = simulate(q)
+    assert report["timeouts"] == 3
+    assert report["error_fraction"] == 0.6
+    assert report["mean_response_ms"] == 2.8
+    assert report["p50_ms"] == 3
+    assert report["p99_ms"] == 3
+
+
+def test_offered_utilization_warns_at_equality_independent_of_timeouts() -> None:
+    q = fixture("events")
+    below = simulate(q)
+    assert below["offered_utilization"] == {"application": 0.9, "database": 0.9}
+    assert below["warnings"] == []
+    at = simulate({**q, "arrival_rps": 100})
+    assert at["offered_utilization"] == {"application": 1, "database": 1}
+    assert len(at["warnings"]) == 2
+    assert at["timeouts"] == 0
+    above = simulate({**q, "db_slots": 1})
+    assert above["offered_utilization"] == {"application": 0.9, "database": 1.8}
+    assert len(above["warnings"]) == 1
+    assert "database" in above["warnings"][0]
+
+
+def test_exact_fractional_spacing_at_capacity_through_slot_reuse() -> None:
+    # 21 arrivals span 30 ms at 700/s, exactly when the first replica
+    # becomes available again. The same equality holds for 14 DB slots.
+    report = simulate(
+        {
+            **fixture("events"),
+            "arrival_rps": 700,
+            "app_ms": 10,
+            "db_ms": 20,
+            "replicas": 21,
+            "db_slots": 14,
+            "timeout_ms": 30,
+            "requests": 360,
+        }
+    )
+    assert report["timeouts"] == 0
+    assert report["mean_response_ms"] == 30
+    assert report["offered_utilization"] == {"application": 1, "database": 1}

@@ -48,7 +48,7 @@ input{font:inherit;font-size:16px;font-weight:550;width:103px;text-align:right;b
 #caption{margin-top:18px}
 .lower{margin-top:20px}
 #limits{margin:12px 0}
-.limit{display:grid;grid-template-columns:1fr auto 80px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.limit{display:grid;grid-template-columns:1fr auto 80px;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
 .badge{justify-self:end}
 details{margin-top:14px}
 summary{padding-left:0}

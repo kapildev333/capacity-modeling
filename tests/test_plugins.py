@@ -102,3 +102,88 @@ def test_registration_and_result_contracts() -> None:
     registry.register(InvalidSolver("test.v1", PluginRequest, ExtensionPlan))
     with pytest.raises(ValueError, match="unexpected result"):
         registry.plan({"schema": "1.0", "model": "test.v1"})
+
+
+def test_feasible_plugin_warns_without_mutating_original():
+    original = ExtensionPlan(
+        model="test.v1",
+        unit="volume",
+        total_units=2**53 - 1,
+        status="feasible",
+        trace=["custom calculation"],
+        warnings=["review placement"],
+    )
+
+    class Feasible(Plugin[PluginRequest, ExtensionPlan]):
+        def solve(self, scenario: PluginRequest) -> ExtensionPlan:
+            return original
+
+    registry = Registry()
+    registry.register(Feasible("test.v1", PluginRequest, ExtensionPlan))
+    for _ in range(2):
+        checked = registry.plan({"schema": "1.0", "model": "test.v1"})
+        assert checked.total_units == 2**53 - 1
+        assert original.warnings == ["review placement"]
+        assert checked.warnings[0] == "review placement"
+        assert len(checked.warnings) == 2
+        assert (
+            "Built-in evidence and constraint checks did not run"
+            in checked.warnings[-1]
+        )
+
+
+@pytest.mark.parametrize("units", [-1, 2**53, True, 0.1])
+def test_extension_total_units_bounds(units: Any):
+    with pytest.raises(ValidationError):
+        ExtensionPlan(
+            model="test.v1",
+            unit="volume",
+            total_units=units,
+            status="illustrative",
+            trace=["test"],
+            warnings=[],
+        )
+
+
+def test_wire_validation_catches_unvalidated_plugin_updates():
+    class Broken(Plugin[PluginRequest, ExtensionPlan]):
+        def solve(self, scenario: PluginRequest) -> ExtensionPlan:
+            base = ExtensionPlan(
+                model=scenario.model,
+                unit="volume",
+                total_units=0,
+                status="illustrative",
+                trace=["test"],
+                warnings=[],
+            )
+            return base.model_copy(update={"total_units": 2**53})
+
+    with pytest.raises(ValidationError, match="total_units"):
+        Broken("test.v1", PluginRequest, ExtensionPlan).run(
+            {"schema": "1.0", "model": "test.v1"}
+        )
+
+
+def test_valid_but_changed_wire_data_rejected():
+    from pydantic import field_serializer
+
+    class Changed(ExtensionPlan):
+        @field_serializer("total_units")
+        def change(self, count: int) -> int:
+            return count + 1
+
+    class Broken(Plugin[PluginRequest, Changed]):
+        def solve(self, scenario: PluginRequest) -> Changed:
+            return Changed(
+                model=scenario.model,
+                unit="volume",
+                total_units=0,
+                status="illustrative",
+                trace=["test"],
+                warnings=[],
+            )
+
+    with pytest.raises(ValueError, match="round trip"):
+        Broken("test.v1", PluginRequest, Changed).run(
+            {"schema": "1.0", "model": "test.v1"}
+        )

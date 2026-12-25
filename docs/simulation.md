@@ -34,11 +34,20 @@ For one-window risk the exact observed fraction is preferable to its noisy Monte
 
 ## 3. What happens during an overload?
 
-The [discrete-event example](../examples/extensions/events.json) models the [lab service](../labs/service.py). A request queues for an application slot, performs application work and then retains its slot while waiting for and using a shared database slot. At the deadline, a request still in the system is cancelled and releases any held resources. A completion exactly at the deadline wins the tie.
+The [discrete-event example](../examples/extensions/events.json) models the [lab service](../labs/service.py). A request queues for an application slot, performs application work and then retains its slot while waiting for and using a shared database slot. At the deadline, a request still in the system is cancelled and releases any held resources. A completion exactly at the deadline wins the tie. The simulator uses integer ticks for event times. The tick size represents the configured decimal durations and constant arrival spacing exactly, even for 700 requests/s (10/7 ms between arrivals). Sampled intervals are rounded to the nearest tick, with resolution of one femtosecond or finer.
 
 - Choose constant interarrival times or Poisson arrivals. Choose constant or exponential service times. `app_ms` and `db_ms` are means in milliseconds. Set `db_ms` to zero to bypass the database.
-- Each repetition starts empty. `warmup_requests` affect the queue but are excluded from the statistics. The solver follows all subsequent arrivals until completion or timeout. It reports the pooled mean, nearest-rank p95 and p99, per-run means and timeout fraction. Timeouts contribute the full deadline to latency.
+- Each repetition starts empty. `warmup_requests` affect the queue but are excluded from the statistics. The solver follows all subsequent arrivals until completion or timeout. It reports the pooled mean, nearest-rank p50, p95 and p99, per-run means and timeout fraction. Timeouts contribute the full deadline to latency.
 - Seeded experiments use a local random generator. Repetitions consume successive draws from that stream. The engine limits requests including warm-up to 200,000 across all repetitions. The deterministic example has no random draws.
+
+### Check the offered load before reading the latency
+
+The `offered_utilization` ratios compare demand for successful processing with the available capacity at each stage. The application slot stays busy throughout the database call.
+
+- Application demand is `arrival_rps × (app_ms + db_ms) / (1000 × replicas)`. This minimum excludes time spent waiting to acquire a database slot.
+- Database demand is `arrival_rps × db_ms / (1000 × db_slots)`. It is zero when the simulation bypasses the database.
+
+For four replicas, two database slots and 20 ms of work at each stage, 90 requests/s offers 90% utilization at both stages. At 100 requests/s both reach 100%. Each stage then produces a warning even if a short, perfectly regular run finishes without timeouts. A ratio above 1 means the requested work exceeds the stage’s nominal capacity. Timeouts can cut work short, so actual busy time may be lower. A finite run cannot establish long-run stability, and ratios below 1 do not guarantee a latency target.
 
 ### Compare predictions with recorded results
 

@@ -3,7 +3,7 @@
 from collections import deque
 from fractions import Fraction
 from heapq import heappop, heappush
-from math import ceil, exp
+from math import ceil, exp, lcm
 from random import Random
 from statistics import fmean
 from typing import Annotated, Any, Literal, Self
@@ -137,19 +137,35 @@ def resample(q: Risk) -> dict[str, Any]:
     }
 
 
+def _exponential_ticks(rng: Random, mean: int) -> int:
+    # Apply the sampled factor to integer ticks without rounding an absolute clock.
+    numerator, denominator = rng.expovariate(1.0).as_integer_ratio()
+    return (mean * numerator + denominator // 2) // denominator
+
+
 def _trial(q: Events, rng: Random) -> tuple[list[float], int]:
     """Open arrivals, FIFO queues and cancellation. Hold app slots through DB service."""
     # For ties, complete service before cancellation, then process fresh arrivals.
     complete, app_done, expire, arrive = range(4)
     count = q.requests + q.warmup_requests
-    agenda: list[tuple[float, int, int]] = []
-    arrivals: list[float] = []
-    clock = 0.0
+    # A common denominator represents all constant intervals exactly, including
+    # e.g. 1000/700 ms. Random intervals have at least femtosecond resolution.
+    durations = (
+        1000 / Fraction(str(q.arrival_rps)),
+        Fraction(str(q.app_ms)),
+        Fraction(str(q.db_ms)),
+        Fraction(str(q.timeout_ms)),
+    )
+    scale = lcm(10**12, *(value.denominator for value in durations))
+    spacing, app, database, deadline = (int(value * scale) for value in durations)
+    agenda: list[tuple[int, int, int]] = []
+    arrivals: list[int] = []
+    clock = 0
     for i in range(count):
         if q.arrival_process == "poisson":
-            clock += rng.expovariate(q.arrival_rps / 1000)
+            clock += _exponential_ticks(rng, spacing)
         else:
-            clock = i * 1000 / q.arrival_rps
+            clock = i * spacing
         arrivals.append(clock)
         heappush(agenda, (clock, arrive, i))
     waiting, running, db_waiting, in_db, finished = range(5)
@@ -160,10 +176,10 @@ def _trial(q: Events, rng: Random) -> tuple[list[float], int]:
     elapsed: list[float] = []
     errors = 0
 
-    def duration(mean_ms: float) -> float:
+    def duration(mean_ticks: int) -> int:
         if q.service_process == "constant":
-            return mean_ms
-        return rng.expovariate(1 / mean_ms)
+            return mean_ticks
+        return _exponential_ticks(rng, mean_ticks)
 
     while agenda:
         now, event, job = heappop(agenda)
@@ -172,7 +188,7 @@ def _trial(q: Events, rng: Random) -> tuple[list[float], int]:
             continue  # A timeout or completion already released this job's slots.
         if event == arrive:
             app_queue.append(job)
-            heappush(agenda, (now + q.timeout_ms, expire, job))
+            heappush(agenda, (now + deadline, expire, job))
         elif event == app_done and q.db_ms:
             state[job] = db_waiting
             db_queue.append(job)
@@ -183,20 +199,20 @@ def _trial(q: Events, rng: Random) -> tuple[list[float], int]:
                 app_free += 1
             state[job] = finished
             if job >= q.warmup_requests:
-                elapsed.append(q.timeout_ms if event == expire else now - arrivals[job])
+                elapsed.append((now - arrivals[job]) / scale)
                 errors += event == expire
         while app_queue and app_free:
             job = app_queue.popleft()
             if state[job] == waiting:
                 app_free -= 1
                 state[job] = running
-                heappush(agenda, (now + duration(q.app_ms), app_done, job))
+                heappush(agenda, (now + duration(app), app_done, job))
         while db_queue and db_free:
             job = db_queue.popleft()
             if state[job] == db_waiting:
                 db_free -= 1
                 state[job] = in_db
-                heappush(agenda, (now + duration(q.db_ms), complete, job))
+                heappush(agenda, (now + duration(database), complete, job))
     return elapsed, errors
 
 
@@ -211,9 +227,23 @@ def discrete_events(q: Events) -> dict[str, Any]:
         errors += failures
         trial_means.append(fmean(trial))
     latencies.sort()
+    # Service demand per offered request, before timeouts and queueing.
+    per_ms = Fraction(str(q.arrival_rps)) / 1000
+    app = Fraction(str(q.app_ms))
+    db = Fraction(str(q.db_ms))
+    offered = {
+        "application": per_ms * (app + db) / q.replicas,
+        "database": per_ms * db / q.db_slots,
+    }
     return {
         "assumptions": f"{q.arrival_process} open arrivals, {q.service_process} service, FIFO queues. Each request holds its replica through database work.",
-        "validity": "Finite experiment. Includes timeouts in latency. No network, runtime overhead, autoscaling or retries.",
+        "validity": "A finite run cannot establish steady-state stability. Includes timeouts in latency. No network, runtime overhead, autoscaling or retries.",
+        "offered_utilization": {stage: float(load) for stage, load in offered.items()},
+        "warnings": [
+            f"Offered {stage} utilization reaches or exceeds 100%. There is no spare capacity at this stage."
+            for stage, load in offered.items()
+            if load >= 1
+        ],
         "seed": q.seed,
         "repetitions": q.repetitions,
         "requests": len(latencies),
@@ -221,6 +251,7 @@ def discrete_events(q: Events) -> dict[str, Any]:
         "error_fraction": errors / len(latencies),
         "mean_response_ms": fmean(latencies),
         "trial_means_ms": trial_means,
+        "p50_ms": _percentile(latencies, 50),
         "p95_ms": _percentile(latencies, 95),
         "p99_ms": _percentile(latencies, 99),
     }

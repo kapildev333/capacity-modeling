@@ -24,7 +24,12 @@ def digest(path: Path) -> str:
 
 def render(data: dict[str, Any]) -> str:
     rows = ""
+    warnings = ""
     for case in data["compare"]["rows"]:
+        for note in case["rollout_warnings"]:
+            warnings += (
+                f"<li><strong>{escape(case['name'])}</strong> · {escape(note)}</li>"
+            )
         pods = case["warm_pods"]
         rows += (
             f"<tr><td>{escape(case['name'])}</td><td>{pods}</td>"
@@ -52,7 +57,8 @@ progress{{accent-color:#06775e;max-width:18vw}}@media print{{body{{font-size:12p
 <p>Two independent exercises. The first estimates checkout capacity. The second tests a separate quote service on loopback. Neither qualifies a deployment.</p>
 <h2>01 &nbsp; What changes the required fleet?</h2>
 <p>Warm pods at the configured price over {data["compare"]["hours"]:g} hours. An infeasible row still shows the calculated fleet. Inspect rollout limits in the companion JSON.</p>
-<div><table><tr><th>Checkout case</th><th>Pods</th><th>Pods / 50</th><th>Cost</th><th>Status</th></tr>{rows}</table></div>
+<div><table><tr><th>Checkout case</th><th>Pods</th><th>Pods / 50</th><th>Cost</th><th>Warm status</th></tr>{rows}</table></div>
+<ul>{warnings}</ul>
 <p>Under four fictional demand and throughput pairs, the candidate fleet falls short in <strong>{data["risk"]["observed_shortfall_fraction"]:.0%}</strong> of the observations. Resampling those same pairs yields {data["risk"]["probability_shortfall"]:.2%}. It cannot reveal unseen risks.</p>
 <h2>02 &nbsp; Did faster responses mean success?</h2>
 <div><table><tr><th>Catalog slots</th><th>Offered</th><th>Mean p95</th><th>Errors</th><th>Passed</th></tr>{runs}</table></div>

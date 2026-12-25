@@ -7,7 +7,7 @@ This checkout integrates the proposed milestones in one development build. The n
 | 0.2 | Trusted Python model registration, configurable experiments and validation | Independent storage wheel, policy tests |
 | 0.3 | Erlang C, paired Monte Carlo draws and discrete events | M/M/2 analytic check and recorded synthetic trials |
 | 0.4 | Local dashboard, pricing, pinned comparisons and JSON download | Browser exercise and session isolation |
-| 0.5 | Two local services and a controlled catalog change | 960 scheduled requests and twelve recorded windows |
+| 0.5 | Two local services and a sequential catalog follow-up | 960 scheduled requests and twelve recorded windows |
 | 0.6 | Local evidence retrieval, optional llama.cpp passage selection | Source membership tests and local model smoke check |
 | 0.7 | Offline replay, SQLite, input digests and HTML | CSV recomputation and report tests |
 | 0.8 | OTLP JSON import, Prometheus cross-check and rollout comparisons | Matched synthetic telemetry and static budget tests |

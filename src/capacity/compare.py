@@ -1,6 +1,6 @@
 """Compare independent full scenarios for one HTTP workload."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, Literal, Self
 
@@ -53,10 +53,36 @@ def _rollout(case: Case, warm_per_zone: int) -> dict[str, Any]:
     }
 
 
-def compare(raw: dict[str, Any]) -> dict[str, Any]:
+def _rollout_warnings(rollout: dict[str, Any]) -> list[str]:
+    if not rollout["surge_per_zone"]:
+        return []
+    warnings = []
+    for key, label in (
+        ("slots_per_zone", "slots per zone"),
+        ("db_connections", "database connections"),
+    ):
+        check = rollout[key]
+        if check["state"] == "fail":
+            warnings.append(
+                f"Rollout needs {check['required']} {label}, exceeding the budget of {check['available']}."
+            )
+        elif check["state"] == "unknown":
+            missing = {
+                "slots_per_zone": ("pod_slots_per_zone",),
+                "db_connections": ("db_pool_per_pod", "db_connection_budget"),
+            }[key]
+            if check["required"] is not None and key == "db_connections":
+                missing = ("db_connection_budget",)
+            warnings.append(
+                f"Missing {' and '.join(missing)} to verify rollout {label}."
+            )
+    return warnings
+
+
+def compare(raw: dict[str, Any], *, as_of: date | None = None) -> dict[str, Any]:
     """Report deltas against the first case. Surge pods never count as serving."""
     cases = Matrix.model_validate(raw).cases
-    today = datetime.now(UTC).date()
+    today = as_of or datetime.now(UTC).date()
     plans = [plan(c.scenario.model_dump(by_alias=True), as_of=today) for c in cases]
     baseline = plans[0]
     rows: list[dict[str, Any]] = []
@@ -69,6 +95,7 @@ def compare(raw: dict[str, Any]) -> dict[str, Any]:
             delta_cost = float(
                 Decimal(str(p.cost_usd)) - Decimal(str(baseline.cost_usd))
             )
+        rollout = _rollout(case, d.pods_per_zone)
         rows.append(
             {
                 "name": case.name,
@@ -84,13 +111,17 @@ def compare(raw: dict[str, Any]) -> dict[str, Any]:
                 "cost_usd": p.cost_usd,
                 "delta_cost_usd": delta_cost,
                 "warm_constraints": [c.model_dump() for c in p.constraints],
-                "rollout": _rollout(case, d.pods_per_zone),
+                "rollout": rollout,
+                "rollout_warnings": _rollout_warnings(rollout),
                 "warnings": p.warnings,
             }
         )
     return {
         "schema": "1.0",
         "baseline": cases[0].name,
+        "evaluated_on": today.isoformat()
+        if any(p.evaluated_on for p in plans)
+        else None,
         "profile": cases[0].scenario.profile,
         "hours": cases[0].scenario.hours,
         "assumptions": "Costs and demand use the warm fleet. Check rollout limits separately. Static overlap cannot establish transition safety.",

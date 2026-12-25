@@ -6,6 +6,8 @@ How many copies of checkout should already be running, and can the cluster fit t
 capacity compare examples/extensions/compare.json
 ```
 
+Pass `--as-of 2026-04-30` to replay evidence validity on one date across the whole matrix. Python callers can use `compare(matrix, as_of=date(2026, 4, 30))` after importing `date` from `datetime`. Without a date, all cases use the same UTC day. The report includes `evaluated_on` when at least one case supplies a measurement. The synthetic example has no measurement, so that field is null. A historical result does not establish that the evidence remains current.
+
 The first row is the baseline. Each case includes a complete [HTTP scenario](models.md). Settings do not carry over from a previous row. Use 2–32 unique names, the same workload `profile` and the same cost period throughout. Separate files keep unrelated workloads and worker counts out of the comparison.
 
 | Case | What changes | Warm pods | Extra pods vs. peak | Extra cost over 730 hours |
@@ -21,6 +23,8 @@ A **warm pod** is already running and available. `warm_status`, `warm_constraint
 
 **Rollout overlap** is a separate static check. Set a nonnegative integer `surge_per_zone` on a case, default zero. The last row needs 10 warm pods plus one extra per zone. The overlap requires 11 slots per zone against 10 available, and 33 pods × 4 pooled connections = 132 connections against a budget of 120. Both checks fail. A missing budget returns `unknown`. The extra pods earn no serving credit and temporary charges are excluded from warm cost.
 
+For a positive surge, read `rollout_warnings` alongside `warm_status`. A warm fleet can pass while the temporary pods exceed a budget or a limit remains unverified. Each failed or unknown rollout check has a separate warning. With three extra pods per zone, the last case needs 39 pods, 13 slots per zone and 156 database connections. Setting surge to zero leaves only warm-fleet warnings.
+
 This overlap assumes all zones are present during release and each holds its full target plus surge. It does not predict readiness, startup time, traffic movement or simultaneous failure during a rollout. Test those transitions separately.
 
 ```python
@@ -31,4 +35,6 @@ from capacity.compare import compare
 matrix = json.loads(Path("examples/extensions/compare.json").read_text())
 for row in compare(matrix)["rows"]:
     print(row["name"], row["warm_pods"], row["warm_status"], row["rollout"])
+    for message in row["rollout_warnings"]:
+        print(message)
 ```

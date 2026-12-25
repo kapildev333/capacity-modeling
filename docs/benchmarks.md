@@ -28,11 +28,14 @@ Before running, predict which rates should overload the catalog. Then compare ea
 
 The nine baseline windows scheduled 600 requests and the follow-up scheduled 360, with no missed launches. Every nominal window lasted two seconds, including cold connections. The three baseline 30/s p95 observations were 55.6, 60.8 and 78.7 ms. The sample variance was 147.0 ms². A single summary hides that variation. The second configuration was tested later, so time order and competing load could also influence the result.
 
+At 60/s the ideal one-slot ceiling predicts a long-run shortfall of about 44.44% (1 − 33⅓ / 60). The observed error fraction matches that number to two decimal places. The agreement is partly coincidental. The service starts empty and can finish queued work after the two-second arrival window ends. The observed successful rate including drain time was only 31.14/s. At 30/s the offered load is already 90% of the ideal ceiling. These brief passes cannot rule out backlog growth. Repeat with longer windows and monitor queue depth and admission delay throughout each run.
+
 ## Controls and scope
 
 - Each repetition shuffles the rates once using the supplied unsigned 32-bit seed. The seed reproduces the order. Latency varies with scheduling, connection setup and other activity.
 - Use 1–10 distinct integer rates from 1–100/s, 1–300 seconds (`--seconds` or `--duration`), 1–10 repeats and at most 100,000 scheduled attempts per experiment. `--slots` selects 1–10 catalog slots in demo mode.
 - The open generator schedules attempts independently of response time. It drops a launch when all 48 client slots are occupied or it is at least one interval late. A missed launch invalidates the window. An invalid window or harness failure produces a nonzero exit. An observed service failure is a valid measurement.
+- The latency timer starts when the generator actually dispatches the request. The recorded p95 excludes the gap between the scheduled and actual dispatch times. Inspect `lag_ms` separately. To measure time from the scheduled arrival, add `lag_ms` to `latency_ms` for each completed request before taking a percentile.
 - The client sends one GET per launch with no retries, redirects or environment proxies. A two-second deadline covers the call. Responses above 1 MiB count as errors. Aggregate p95 includes failed attempts. A small p95 alone is insufficient when the service rejects expensive work.
 - The demo shares local resources with the generator. Zero dropped launches cannot establish generator headroom. The transport, service delays and single request class are a learning exercise. Apply the [evidence requirements](evidence.md) before drawing production conclusions.
 
@@ -66,4 +69,8 @@ The [baseline](../labs/sample/) and [two-slot intervention](../labs/sample/contr
 | [windows.csv](../labs/sample/windows.csv) | The same window keys plus scheduled, completed and dropped counts. Completed includes failed calls. `error_fraction` uses completed calls as denominator. `p95_ms` is the nearest-rank 95th percentile. `elapsed_s` spans at least the requested window and includes drain time. `goodput_rps` is successful completions divided by elapsed seconds. `verdict` is pass, fail or invalid. |
 | [summary.csv](../labs/sample/summary.csv) | One row per rate, with total, valid and passing window counts. `_mean` is the unweighted mean of valid window values. `_variance` is sample variance across valid windows, in squared units, blank below two valid windows. The mean of window percentiles differs from the pooled percentile. |
 
-Keep the exact checkout and lockfile with your study. Reject a partial directory that lacks its final metadata. Preserve failed windows when comparing trials. For a stronger follow-up, interleave the capacity variants and add an unseen offered rate before interpreting the effect.
+New runs record the Python major, minor and patch version under `versions.python` and the SHA-256 digests of the four laboratory source files under `source_sha256`. These fields describe the files at the start of the run. The historical samples predate both fields. Keep the exact checkout and lockfile with your study.
+
+After each window, the runner saves its raw rows and then records a row in `windows.csv`. It publishes `metadata.json` only after all windows and the summary are written. A directory without that file is incomplete. For diagnostics, inspect only fully written window rows with a matching set of raw attempts. Disregard any trailing partial batch. Rerun in a fresh directory for a complete study.
+
+Preserve failed windows when comparing trials. For a stronger follow-up, interleave the capacity variants and add an unseen offered rate before interpreting the effect.

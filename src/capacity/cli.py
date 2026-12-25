@@ -31,6 +31,9 @@ def parser() -> argparse.ArgumentParser:
         "compare", help="compare HTTP workloads and rollout limits"
     )
     matrix.add_argument("file", help="comparison JSON path or -")
+    matrix.add_argument(
+        "--as-of", type=date.fromisoformat, help="replay date YYYY-MM-DD"
+    )
     ui = cmds.add_parser("dashboard", help="open a local planning session (api extra)")
     ui.add_argument("--port", type=int, default=8765)
     size.add_argument("--as-of", type=date.fromisoformat, help="replay date YYYY-MM-DD")
@@ -85,7 +88,7 @@ def execute(args: argparse.Namespace) -> tuple[str | dict[str, Any], int]:
         if args.command == "compare":
             from .compare import compare
 
-            return compare(parse_object(body)), 0
+            return compare(parse_object(body), as_of=args.as_of), 0
         if args.command == "simulate":
             from .simulation import simulate
 

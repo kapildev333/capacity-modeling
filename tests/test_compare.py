@@ -1,6 +1,7 @@
 """Compare the same HTTP service under several simultaneous constraints."""
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -78,3 +79,60 @@ def test_name_and_size_limits() -> None:
     for count in (1, 2, 33):
         with pytest.raises(ValidationError):
             compare({"schema": "1.0", "cases": [one] * count})
+
+
+def test_replay_applies_the_same_date_to_every_case(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    from capacity.cli import main
+
+    raw = matrix()
+    for case in raw["cases"]:
+        case["scenario"].update(
+            evidence="loadtest-01",
+            measurement={
+                "model": "http.v1",
+                "profile": "checkout-v1",
+                "measured_on": "2026-04-01",
+                "expires_on": "2026-04-30",
+                "max_rate_per_unit": 100,
+                "max_total_units": 30,
+                "zones_tested": 3,
+                "zones_lost_tested": 1,
+            },
+        )
+    path = tmp_path / "matrix.json"
+    path.write_text(json.dumps(raw))
+    for day in [date(2026, 4, 30), date(2026, 5, 1)]:
+        report = compare(raw, as_of=day)
+        assert report["evaluated_on"] == day.isoformat()
+        assert main(["compare", str(path), "--as-of", day.isoformat()]) == 0
+        assert json.loads(capsys.readouterr().out) == report
+        for case, row in zip(raw["cases"], report["rows"], strict=True):
+            assert row["warm_status"] == plan(case["scenario"], as_of=day).status
+        rollout = report["rows"][-1]
+        assert rollout["warm_status"] == (
+            "feasible" if day.month == 4 else "unverified"
+        )
+        assert len(rollout["rollout_warnings"]) == 2
+
+
+def test_large_surge_checks_each_budget_without_changing_warm_plan():
+    raw = matrix()
+    case = raw["cases"][-1]
+    case["surge_per_zone"] = 3
+    row = compare(raw)["rows"][-1]
+    assert row["warm_pods"] == 30
+    assert row["warnings"] == plan(case["scenario"]).warnings
+    assert row["rollout"]["total_pods"] == 39
+    assert row["rollout"]["slots_per_zone"]["required"] == 13
+    assert row["rollout"]["db_connections"]["required"] == 156
+    assert "13 slots" in row["rollout_warnings"][0]
+    assert "156 database connections" in row["rollout_warnings"][1]
+    case["scenario"].update(pod_slots_per_zone=13, db_connection_budget=156)
+    assert compare(raw)["rows"][-1]["rollout_warnings"] == []
+    del case["scenario"]["db_connection_budget"], case["scenario"]["pod_slots_per_zone"]
+    warnings = compare(raw)["rows"][-1]["rollout_warnings"]
+    assert len(warnings) == 2 and all("Missing" in w for w in warnings)
+    case["surge_per_zone"] = 0
+    assert compare(raw)["rows"][-1]["rollout_warnings"] == []

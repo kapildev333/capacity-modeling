@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -126,6 +127,44 @@ def test_fresh_results_and_redaction(tmp_path: Path) -> None:
         data = file.read_text()
         assert "fixture-body" not in data and "hidden" not in data
     assert read_rows(output / "raw.csv")[0]["outcome"] == "200"
+    metadata = json.loads((output / "metadata.json").read_text())
+    assert metadata["versions"]["python"] == ".".join(map(str, sys.version_info[:3]))
+    assert metadata["source_sha256"] == {
+        name: hashlib.sha256((SAMPLE.parent / name).read_bytes()).hexdigest()
+        for name in ("benchmark.py", "demo.py", "measure.py", "service.py")
+    }
+    assert not (output / ".metadata.tmp").exists()
+
+
+def test_interrupted_run_keeps_complete_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = tmp_path / "partial"
+    config = Experiment(
+        target="http://127.0.0.1:8080/test",
+        authorize_local=True,
+        rates=(1,),
+        seconds=1,
+        repeats=3,
+    )
+    calls = 0
+
+    async def interrupted(url: str, rate: int, seconds: int) -> list[Sample]:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            assert len(read_rows(output / "raw.csv")) == 2
+            assert len(read_rows(output / "windows.csv")) == 2
+            raise InterruptedError("synthetic interruption")
+        return [Sample(0, 0, 0, 10, "200" if calls == 1 else "503")]
+
+    monkeypatch.setattr("labs.benchmark._window", interrupted)
+    with pytest.raises(InterruptedError):
+        run(config, output)
+    assert [r["outcome"] for r in read_rows(output / "raw.csv")] == ["200", "503"]
+    assert [r["verdict"] for r in read_rows(output / "windows.csv")] == ["pass", "fail"]
+    assert not (output / "metadata.json").exists()
+    assert not (output / "summary.csv").exists()
 
 
 def read_rows(path: Path) -> list[dict[str, str]]:

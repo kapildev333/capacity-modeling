@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import subprocess
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from httpx import ASGITransport, AsyncClient
 
 from capacity.cli import main
 from capacity.dashboard import dashboard
-from capacity.research import research, retrieve
+from capacity.research import _binary, _completion, research, retrieve
 from labs.reproduce import build
 
 
@@ -39,6 +40,16 @@ async def check_dashboard():
         {"Sec-Fetch-Site": "cross-site"},
     ]:
         assert (await client.get("/", headers=headers)).status_code == 403
+    denied = await client.get(
+        "/",
+        headers=[
+            ("Origin", "http://127.0.0.1:8765"),
+            ("Origin", "https://foreign.invalid"),
+        ],
+    )
+    assert denied.status_code == 403
+    assert denied.headers["cache-control"] == "no-store"
+    assert "frame-ancestors 'none'" in denied.headers["content-security-policy"]
     data = json.loads(Path("examples/http.json").read_text())
     assert (await client.post("/v1/plans", json=data)).status_code == 401
     auth = {"Authorization": f"Bearer {token}"}
@@ -67,6 +78,7 @@ def test_replay(tmp_path, capsys):
     assert main(["compare", "examples/extensions/compare.json"]) == 0
     assert report == json.loads(capsys.readouterr().out)
     assert "44.4%" in (folder / "report.html").read_text()
+    assert "11 slots per zone" in (folder / "report.html").read_text()
 
 
 def test_serve(monkeypatch):
@@ -101,15 +113,16 @@ def test_offline_assistant(tmp_path, monkeypatch):
     model.touch()
     answer = b'{"source":"E1","next_test":"Change throughput?"} [end of text]\n'
 
-    def completion(cmd, **kw):
-        assert "--offline" in cmd and set(kw["env"]) == {"PATH", "HOME"}
-        assert not kw.get("shell") and "law" not in " ".join(cmd)
+    def completion(cmd, folder):
+        assert "--offline" in cmd and Path(cmd[0]).is_absolute()
+        assert "law" not in " ".join(cmd)
         assert "law" in Path(cmd[cmd.index("-f") + 1]).read_text()
         if not answer:
             raise FileNotFoundError
-        return subprocess.CompletedProcess(cmd, 0, stdout=answer)
+        return answer
 
-    monkeypatch.setattr(subprocess, "run", completion)
+    monkeypatch.setenv("CAPACITY_LLAMA", sys.executable)
+    monkeypatch.setattr("capacity.research._completion", completion)
 
     def run():
         return research("Little’s law", [Path("docs/research.md")], model)
@@ -127,7 +140,34 @@ def test_offline_assistant(tmp_path, monkeypatch):
         run()
 
 
+def test_binary_and_completion(tmp_path, monkeypatch):
+    monkeypatch.setenv("CAPACITY_LLAMA", "relative")
+    with pytest.raises(ValueError, match="absolute"):
+        _binary()
+    monkeypatch.delenv("CAPACITY_LLAMA")
+    monkeypatch.setenv("PATH", ".")
+    with pytest.raises(ValueError, match="install"):
+        _binary()
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("shutil.which", lambda *a, **kw: sys.executable)
+    assert Path(_binary()).samefile(sys.executable)
+
+    def launch(script):
+        return _completion([sys.executable, "-c", script], str(tmp_path))
+
+    assert launch("print(1)").strip() == b"1"
+    with pytest.raises(ValueError, match="32 KiB"):
+        launch("print('x'*100000)")
+    with pytest.raises(subprocess.SubprocessError):
+        launch("raise SystemExit(3)")
+
+
 def test_cli_platform(capsys):
+    assert (
+        main(["compare", "examples/extensions/compare.json", "--as-of", "2026-01-01"])
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["rows"][0]["warm_pods"] == 15
     assert main(["simulate", "examples/extensions/queue.json"]) == 0
     assert json.loads(capsys.readouterr().out)["stable"]
     assert main(["research", "Little's law", "docs/research.md"]) == 0

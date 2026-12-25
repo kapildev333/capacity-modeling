@@ -22,7 +22,7 @@ const controls = {
   ],
 };
 for (const fields of Object.values(controls)) fields.push(["unit_hour_usd","USD per unit-hour",0.04]);
-const fmt = n => n.toLocaleString("en-US",{maximumSignificantDigits:6});
+const fmt = n => n.toLocaleString("en-US",{maximumSignificantDigits:17});
 let mode, old, current, generation = 0, timer;
 function node(tag,content="",style="") {
   const el = document.createElement(tag);
@@ -97,7 +97,7 @@ function render() {
     m.append(node("b",n),node("span",label));return m;
   }));
   $("compare").textContent=old?"Clear baseline":"Pin baseline";
-  const delta=(a,b)=>(a>b?"+":"")+fmt(a-b);
+  const delta=(a,b)=>(a>b?"+":"")+fmt(Number((a-b).toFixed(2)));
   $("comparison").textContent=old?
     "Baseline "+fmt(old.total_units)+" · Change "+delta(p.total_units,old.total_units)+" "+p.unit+"s · "+delta(p.cost_usd,old.cost_usd)+" USD over 730 hours":"";
   $("chart").replaceChildren();

@@ -1,5 +1,5 @@
 #!/bin/sh
-# From a checkout with uv and Python 3.12. All gates run locally.
+# Local checks with Python 3.12. uv needs a populated cache or index access.
 set -eu
 cd "$(dirname "$0")/.."
 uv sync --locked --extra api

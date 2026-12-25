@@ -5,12 +5,14 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from threading import Timer
 from typing import Any
 
-from .io import parse_object
+from .io import MAX_BODY, parse_object
 
 IGNORE = {
     "how",
@@ -99,6 +101,48 @@ def retrieve(question: str, paths: list[Path]) -> dict[str, dict[str, Any]]:
     return {f"E{i}": c[1] for i, c in enumerate(chunks[:3], 1)}
 
 
+def _binary() -> str:
+    configured = os.environ.get("CAPACITY_LLAMA")
+    if configured is not None:
+        path = Path(configured)
+        if not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK):
+            raise ValueError("CAPACITY_LLAMA must name an absolute executable path")
+        return str(path.resolve())
+    for folder in os.get_exec_path():
+        if Path(folder).is_absolute() and Path(folder).resolve() != Path.cwd():
+            found = shutil.which("llama-completion", path=folder)
+            if found and Path(found).is_absolute():
+                return str(Path(found).resolve())
+    raise ValueError("install llama-completion or set CAPACITY_LLAMA")
+
+
+def _completion(command: list[str], folder: str) -> bytes:
+    with subprocess.Popen(
+        command,
+        cwd=folder,
+        env={"HOME": folder, "PATH": os.defpath},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ) as process:
+        assert process.stdout is not None
+        timer = Timer(120, process.kill)
+        timer.start()
+        try:
+            body = process.stdout.read(MAX_BODY + 1)
+            if len(body) > MAX_BODY:
+                raise ValueError("local model response exceeds 32 KiB")
+            if process.wait() != 0:
+                raise subprocess.SubprocessError(
+                    "local completion exited unsuccessfully"
+                )
+            return body
+        finally:
+            timer.cancel()
+            if process.poll() is None:
+                process.kill()
+
+
 def _draft(
     question: str, evidence: dict[str, dict[str, Any]], model: Path
 ) -> dict[str, Any]:
@@ -130,9 +174,9 @@ def _draft(
         path = Path(folder) / "prompt.txt"
         path.write_text(prompt, encoding="utf8")
         try:
-            response = subprocess.run(
+            response = _completion(
                 [
-                    "llama-completion",
+                    _binary(),
                     "--offline",
                     "--no-conversation",
                     "--no-display-prompt",
@@ -152,19 +196,13 @@ def _draft(
                     "-j",
                     json.dumps(schema),
                 ],
-                cwd=folder,
-                env={"PATH": os.environ.get("PATH", os.defpath), "HOME": folder},
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                timeout=120,
-                check=True,
+                folder,
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise ValueError(
                 "local generation failed, check llama-completion and model compatibility"
             ) from exc
-    data = parse_object(response.stdout.strip().removesuffix(b"[end of text]").strip())
+    data = parse_object(response.strip().removesuffix(b"[end of text]").strip())
     answer = data.get("next_test")
     source = data.get("source")
     if (

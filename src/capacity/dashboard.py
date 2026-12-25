@@ -27,12 +27,13 @@ def dashboard(port: int) -> "FastAPI":
     ) -> Response:
         if (
             request.headers.getlist("host") != [host]
-            or request.headers.get("origin", f"http://{host}") != f"http://{host}"
-            or request.headers.get("sec-fetch-site", "none")
-            not in ("none", "same-origin")
+            or request.headers.getlist("origin") not in ([], [f"http://{host}"])
+            or request.headers.getlist("sec-fetch-site")
+            not in ([], ["none"], ["same-origin"])
         ):
-            return Response(status_code=403)
-        response = await call_next(request)
+            response = Response(status_code=403)
+        else:
+            response = await call_next(request)
         response.headers.update(
             {
                 "Cache-Control": "no-store",

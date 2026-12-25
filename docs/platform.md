@@ -12,7 +12,7 @@ Run `capacity dashboard`, then open the printed address in a browser on the same
 4. Switch to the worker pool. Reduce the deadline from 300 to 150 seconds. The required pool grows from eight to ten. A shorter deadline could exhaust the worker slots.
 5. **Export plan** saves both the assumptions and the result. To replay a download, extract its `scenario` object into a new JSON file and pass that file to `capacity plan`. The display includes example zone and worker limits and prices absent from the minimal CLI examples.
 
-This temporary interface always marks its inputs synthetic. A pin lives in page memory, switching models or resetting clears it. Its token is separate from any API deployment. Anyone with access to the local listener can start a planning session. Use a trusted machine and never forward this port. No planning request can install a plugin, load a model file, query telemetry or generate traffic.
+This temporary interface always marks its inputs synthetic. A pin lives in page memory. Switching models or resetting clears it. Its token and origin checks protect against cross-site requests. Anyone with access to the local listener can start a planning session. Use a trusted machine and never forward this port. No planning request can install a plugin, load a model file, query telemetry or generate traffic.
 
 ## Engineer a change
 
@@ -65,7 +65,7 @@ capacity research "Which catalog slot changed?" docs/benchmarks.md
 
 This ranks passages by shared terms weighted by inverse frequency. It returns up to three excerpts with source numbers, names, line ranges and SHA-256 digests. Supply up to 12 local UTF-8 Markdown, text, CSV or JSON files, each at most 256 KiB. The retriever only reads selected files. It does not parse PDFs. Use your own notes with bibliographic links and page numbers.
 
-To try assisted reading, install [llama.cpp](https://github.com/ggml-org/llama.cpp) with `llama-completion` on PATH. Supply a trusted, compatible local GGUF. No weights ship in the repository.
+To try assisted reading, install [llama.cpp](https://github.com/ggml-org/llama.cpp). Set `CAPACITY_LLAMA` to the absolute path of a trusted `llama-completion` executable or put it in a trusted absolute directory on PATH. Keep untrusted directories off PATH. Responses are limited to 32 KiB. Supply a trusted, compatible local GGUF. No weights ship in the repository.
 
 ```sh
 capacity research "What is Little's law?" docs/research.md --gguf /path/to/model.gguf

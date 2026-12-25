@@ -67,8 +67,17 @@ class Plugin[Input: PluginRequest, Output: ExtensionPlan]:
         result = self.solve(data)
         if not isinstance(result, self.result) or result.model != self.name:
             raise ValueError("plugin returned an unexpected result type or model")
+        if result.status == "feasible":
+            note = "Plugin assessed feasibility. Built-in evidence and constraint checks did not run."
+            if note not in result.warnings:
+                result = result.model_copy(
+                    update={"warnings": [*result.warnings, note]}
+                )
         # Validate the wire format too, including custom fields added by the plugin.
-        return self.result.model_validate_json(result.model_dump_json(by_alias=True))
+        checked = self.result.model_validate_json(result.model_dump_json(by_alias=True))
+        if checked != result:
+            raise ValueError("plugin output changed during JSON round trip")
+        return checked
 
 
 class Registry:

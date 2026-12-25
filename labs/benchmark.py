@@ -6,16 +6,18 @@ import csv
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import statistics
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import httpx
 
@@ -212,27 +214,40 @@ def aggregate(windows: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
         yield stats
 
 
-def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
-    with path.open("x", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+def write_batch(stream: TextIO, rows: list[dict[str, Any]]) -> None:
+    """Persist a complete batch before starting the next window."""
+    writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+    if stream.tell() == 0:
         writer.writeheader()
-        writer.writerows(rows)
+    writer.writerows(rows)
+    stream.flush()
+    os.fsync(stream.fileno())
 
 
 def run(config: Experiment, output: Path) -> int:
     output.mkdir(parents=True, exist_ok=False)
     started = datetime.now(UTC).isoformat()
-    raw: list[dict[str, Any]] = []
+    source_hashes = {
+        name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+        for name in ("benchmark.py", "demo.py", "measure.py", "service.py")
+    }
     windows: list[dict[str, Any]] = []
-    for order, (trial, rate) in enumerate(config.schedule(), 1):
-        with endpoint(config) as url:
-            samples = asyncio.run(_window(url, rate, config.seconds))
-        key = {"order": order, "trial": trial, "rate": rate}
-        raw.extend({**key, **asdict(s)} for s in samples)
-        windows.append({**key, **summarize(samples, rate, config.seconds)})
-    write_csv(output / "raw.csv", raw)
-    write_csv(output / "windows.csv", windows)
-    write_csv(output / "summary.csv", list(aggregate(windows)))
+    with (
+        (output / "raw.csv").open("x", encoding="utf-8", newline="") as raw,
+        (output / "windows.csv").open("x", encoding="utf-8", newline="") as index,
+    ):
+        for order, (trial, rate) in enumerate(config.schedule(), 1):
+            with endpoint(config) as url:
+                samples = asyncio.run(_window(url, rate, config.seconds))
+            key = {"order": order, "trial": trial, "rate": rate}
+            window = {**key, **summarize(samples, rate, config.seconds)}
+            # The window index is written last so an interrupted raw batch
+            # cannot appear to be a fully recorded window.
+            write_batch(raw, [{**key, **asdict(s)} for s in samples])
+            write_batch(index, [window])
+            windows.append(window)
+    with (output / "summary.csv").open("x", encoding="utf-8", newline="") as summary:
+        write_batch(summary, list(aggregate(windows)))
     is_demo = config.target == "demo"
     metadata = {
         "schema": "benchmark.v1",
@@ -257,15 +272,24 @@ def run(config: Experiment, output: Path) -> int:
             "max_p95_ms": 200,
             "error_fraction_exclusive": 0.005,
         },
-        "versions": {name: version(name) for name in ("fastapi", "uvicorn", "httpx")},
+        "versions": {
+            "python": ".".join(map(str, sys.version_info[:3])),
+            **{name: version(name) for name in ("fastapi", "uvicorn", "httpx")},
+        },
+        "source_sha256": source_hashes,
         "sha256": {
             p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(output.glob("*.csv"))
         },
     }
-    (output / "metadata.json").write_text(
-        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
-    )
+    # Publish the completion marker only once the entire manifest is on disk.
+    pending = output / ".metadata.tmp"
+    with pending.open("x", encoding="utf-8") as stream:
+        json.dump(metadata, stream, indent=2)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    pending.replace(output / "metadata.json")
     return int(any(w["verdict"] == "invalid" for w in windows))
 
 

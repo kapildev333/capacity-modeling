@@ -128,3 +128,36 @@ def test_cli_otel_service_scope(capsys: pytest.CaptureFixture[str]):
     assert "--job" in capsys.readouterr().err
     assert main(["telemetry", "--snapshot", str(EXAMPLE), "--service", "checkout"]) == 2
     assert "--service" in capsys.readouterr().err
+
+
+def test_elapsed_time_drives_rate(tmp_path: Path, batch: dict[str, Any]):
+    for point in metric(batch)["histogram"]["dataPoints"]:
+        point["startTimeUnixNano"] = str(int(point["timeUnixNano"]) - 90_000_000_000)
+    report = read_otel(save(tmp_path, batch))
+    assert report["window_seconds"] == 90
+    assert report["throughput_rps"] == 4000
+    assert report["error_fraction"] == 0.0025
+    assert report["p95_ms"] == 150
+
+
+@pytest.mark.parametrize("temporality", [0, 3, "1"])
+def test_unknown_temporality_rejected(
+    tmp_path: Path, batch: dict[str, Any], temporality: Any
+):
+    metric(batch)["histogram"]["aggregationTemporality"] = temporality
+    with pytest.raises(ValueError):
+        read_otel(save(tmp_path, batch))
+
+
+@pytest.mark.parametrize(("tail", "expected"), [(5, 200.0), (6, None)])
+def test_p95_at_last_finite_boundary(
+    tmp_path: Path, batch: dict[str, Any], tail: int, expected: float | None
+):
+    hist = metric(batch)["histogram"]
+    hist["dataPoints"] = hist["dataPoints"][:1]
+    hist["dataPoints"][0].update(
+        count="100", bucketCounts=["0", "0", str(100 - tail), str(tail)]
+    )
+    report = read_otel(save(tmp_path, batch))
+    assert report["p95_ms"] == expected
+    assert bool(report["warnings"]) == (expected is None)
