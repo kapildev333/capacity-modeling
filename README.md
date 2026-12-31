@@ -46,13 +46,15 @@ A **scenario** is a set of assumptions you want to test. Give the planner a traf
 
 **Read the status alongside the count.** The original example is `illustrative` because its numbers are synthetic. It also warns that we haven't checked whether each zone has space for eight pods. [Learn how to interpret every status](docs/models.md#decisions-in-order-of-priority).
 
-**[Private development build 0.9.0.dev0](docs/release.md).** The sizing engine runs offline and never deploys or scales anything. The optional `capacity telemetry --endpoint` command queries Prometheus over the network. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
+**[Development build 0.9.0.dev0](docs/release.md).** The sizing engine runs offline and never deploys or scales anything. The optional `capacity telemetry --endpoint` command queries Prometheus over the network. The worker model is experimental. A real deployment needs measurements, failure tests and owner approval.
 
 ## First ten minutes
 
-With Python 3.12 and uv, run these commands from a private checkout. No cloud accounts or API keys are needed.
+With Python 3.12 and uv, clone the repository and run these commands. No cloud accounts or API keys are needed.
 
 ```sh
+git clone https://github.com/kapildev333/capacity-modeling.git
+cd capacity-modeling
 uv sync --locked --extra api
 source .venv/bin/activate
 capacity plan examples/http.json --text
@@ -175,3 +177,7 @@ python -m labs.measure > /tmp/capacity-curve.csv  # k6 on PATH
 ```
 
 The [local review workflow](AGENTS.md) keeps GitHub Actions disabled. Local checks include a clean wheel install, execution of the notebook, static checks, coverage and interface compatibility. See the [runbook](docs/operations.md) before attempting a pilot.
+
+## License
+
+Released under the [MIT License](LICENSE). Free to use, change and share. Provided without warranty.
